@@ -68,15 +68,27 @@ project does **not** implement a separate battery BMS BLE connection.
 The PlatformIO project uses:
 
 - platform `espressif32@6.9.0`, board `esp32-s3-devkitc-1`
-- 16 MB quad flash and the custom `firmware/partitions.csv` table
+- default 16 MB quad flash with `firmware/partitions.csv`; smaller targets use
+  `firmware/partitions_4mb.csv` and `firmware/partitions_8mb.csv`
 - NimBLE-Arduino `1.4.3` and ArduinoJson `7.0.4`
 - serial upload at `/dev/ttyACM0`, 460800 baud (adjust for your board)
+- no PSRAM requirement; the 4 MB and 8 MB targets are for N4R2/N8R2 or no-PSRAM
+  modules
 
 From `firmware/`:
 
 ```bash
+# 16 MB default
 pio run -e esp32s3_headless
 pio run -e esp32s3_headless -t upload
+
+# 4 MB target (N4R2 or 4 MB no-PSRAM module)
+pio run -e esp32s3_headless_4mb
+pio run -e esp32s3_headless_4mb -t upload
+
+# 8 MB target (N8R2 or 8 MB no-PSRAM module)
+pio run -e esp32s3_headless_8mb
+pio run -e esp32s3_headless_8mb -t upload
 ```
 
 The headless firmware is **sve-s3 0.9**. It is built without a display, touch
@@ -86,25 +98,34 @@ and `include/build_stamp.h`) are ignored and should not be committed.
 ### Public build
 
 `esp32s3_headless` compiles a local `include/secrets.h` when present and
-otherwise falls back to `include/secrets.example.h`. The
-`esp32s3_headless_public` environment adds `-DSVE_PUBLIC_BUILD=1`, forcing
-`secrets.example.h` in `config.h` so local Wi-Fi, HA tokens and admin
-passwords cannot be compiled in.
+otherwise falls back to `include/secrets.example.h`. The public environments add
+`-DSVE_PUBLIC_BUILD=1`, forcing `secrets.example.h` in `config.h` so local Wi-Fi,
+HA tokens and admin passwords cannot be compiled in.
 
 ```bash
 cd firmware
 pio run -e esp32s3_headless_public
+# Smaller modules:
+pio run -e esp32s3_headless_4mb_public
+pio run -e esp32s3_headless_8mb_public
+```
+
+The browser flasher packager is for the **16 MB** target only:
+
+```bash
 python3 tools/package_webflash.py --build-dir .pio/build/esp32s3_headless_public
 ```
 
-The packager verifies the partition table and offsets, refuses to package if a
-local `secrets.h` value is found in the public application image, copies the
-four flash parts and writes `webflash/manifest.json` and
+The packager verifies the 16 MB partition table and offsets, refuses to package
+if a local `secrets.h` value is found in the public application image, copies
+the four flash parts and writes `webflash/manifest.json` and
 `webflash/build-info.json`. It needs `PLATFORMIO_CORE_DIR` only when your
-PlatformIO core is not in the default location.
+PlatformIO core is not in the default location. The 4 MB and 8 MB public builds
+are for USB flashing/OTA; the published browser flasher does not include a
+small-board manifest yet.
 
-The packaged image is published in `webflash/fw/` with its current version,
-size, build timestamp and SHA-256 in [webflash/build-info.json](webflash/build-info.json).
+The packaged 16 MB image is published in `webflash/fw/` with its current
+version, size, build timestamp and SHA-256 in [webflash/build-info.json](webflash/build-info.json).
 
 ### Flash layout (16 MB)
 
@@ -120,11 +141,30 @@ size, build timestamp and SHA-256 in [webflash/build-info.json](webflash/build-i
 | `wifi` data | 16 KiB | `0xFD0000` |
 | coredump | 64 KiB | `0xFF0000` |
 
+### Flash layout (4 MB and 8 MB)
+
+| Region | 4 MB offset / size | 8 MB offset / size |
+|---|---|---|
+| Bootloader | `0x000000` / 32 KiB | `0x000000` / 32 KiB |
+| Partition table | `0x008000` / 4 KiB | `0x008000` / 4 KiB |
+| NVS | `0x009000` / 20 KiB | `0x009000` / 20 KiB |
+| OTA data | `0x00E000` / 8 KiB | `0x00E000` / 8 KiB |
+| `ota_0` app | `0x010000` / 1.75 MiB | `0x010000` / 3.75 MiB |
+| `ota_1` app | `0x1D0000` / 1.75 MiB | `0x3D0000` / 3.75 MiB |
+| `wifi` data | `0x390000` / 16 KiB | `0x790000` / 16 KiB |
+| coredump | `0x394000` / 64 KiB | `0x794000` / 64 KiB |
+
+Both smaller layouts keep two OTA slots and omit the unused SPIFFS partition.
+The 4 MB target uses about 62.8% of its 1.75 MiB app slot; the 8 MB target uses
+about 29.3% of its 3.75 MiB app slot.
+
 The `wifi` partition stores an optional 112-byte config blob (`SVW1` magic,
 version 1, SSID/password lengths, NUL-terminated fields and a CRC32). The
-browser writes the full 16 KiB partition with `0xFF` padding. Without a valid
-blob the firmware falls back to compiled `SECRET_WIFI_SSID`/`SECRET_WIFI_PASS`,
-which are empty in the public build.
+firmware locates the partition by name, so the blob format is identical across
+layouts. The 16 MB browser flasher writes the full 16 KiB partition at
+`0xFD0000` with `0xFF` padding. Without a valid blob the firmware falls back to
+compiled `SECRET_WIFI_SSID`/`SECRET_WIFI_PASS`, which are empty in the public
+build.
 
 Changing the partition table requires a USB flash once; OTA updates replace
 an app slot only. Leave the installer's **Erase device** unchecked to preserve
@@ -133,8 +173,10 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-`sve-s3 0.9` image over a USB data cable. It can also store a 2.4 GHz Wi-Fi
-network in the dedicated `wifi` partition, so no rebuild is needed per network.
+**16 MB** `sve-s3 0.9` image over a USB data cable. It can also store a 2.4 GHz
+Wi-Fi network in the dedicated `wifi` partition, so no rebuild is needed per
+network. The 4 MB/8 MB build targets have their own partition tables and are not
+part of this 16 MB package.
 
 1. Open <https://max20091.github.io/SVE-ESP32-Home-Assistant/> (GitHub Pages,
    deployed from `webflash/` by `.github/workflows/pages.yml`) or serve the

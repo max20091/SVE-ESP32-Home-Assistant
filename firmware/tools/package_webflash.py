@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Assemble the browser-flasher assets from a public firmware build.
+"""Assemble the 16 MB browser-flasher assets from a public firmware build.
 
 This verifies the partition table, checks that no local secrets.h value leaked
 into the public application image, copies the four flash parts, and writes
 webflash/manifest.json plus webflash/build-info.json.
+
+The 4 MB and 8 MB build targets use different partition tables and offsets and
+are intentionally not packaged by this 16 MB-only script.
 """
 from __future__ import annotations
 

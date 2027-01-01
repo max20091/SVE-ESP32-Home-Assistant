@@ -90,6 +90,10 @@ compiled into the image. The packager verifies the partition offsets, refuses
 to package if a local `secrets.h` value is found in the public application,
 and writes `manifest.json` and `build-info.json`.
 
+This packager and page target the **16 MB** flash layout only. The firmware's
+4 MB and 8 MB build targets use separate partition tables and Wi-Fi offsets;
+they are not packaged here yet.
+
 ```bash
 cd firmware
 pio run -e esp32s3_headless_public
