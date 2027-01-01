@@ -209,7 +209,6 @@ void handleState() {
   doc["serial"] = t.serial;
   doc["model"] = t.model;
   doc["device"] = t.manufacturer();
-  doc["rated_watts"] = t.ratedWatts;
   doc["inv_frames"] = s.inv_frames;
   doc["inv_age_s"] = (s.inv_frames && s.inv_last_ms) ? (int32_t)((millis() - s.inv_last_ms) / 1000) : -1;
   doc["inv_errors"] = s.inv_errors;

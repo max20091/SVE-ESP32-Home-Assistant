@@ -118,7 +118,6 @@ struct Telemetry {
   bool pv2Present = true;       // SVE inverter has two PV inputs
   uint8_t workMode = 0xFF;      // SVE hybrid work mode code (0xFF = unknown)
   uint16_t deviceType = 0;      // legacy; SVE uses platform/model string
-  uint16_t ratedWatts = 0;
   char model[24] = {0};
   char serial[24] = {0};
   char firmware[24] = {0};
