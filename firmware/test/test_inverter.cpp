@@ -223,18 +223,27 @@ int main() {
     Telemetry tel{};
     CHECK(decode_regmap(m, 0x2000, tel), "SOC/battery block decodes");
     CHECK(nearf(tel.battSoc, 78.0f), "battery SOC 78%");
+    CHECK(nearf(tel.battSoh, 97.0f), "battery SOH 97%");
     CHECK(nearf(tel.battVoltage, 51.2f), "battery voltage 51.2 V");
     CHECK(nearf(tel.battCurrent, -12.5f), "battery current -12.50 A (discharging, signed)");
     CHECK(nearf(tel.battPower, -640.0f), "battery power -640.0 W (signed s32)");
     CHECK(nearf(tel.battTempC, 27.0f), "battery temperature 27 C");
     CHECK(nearf(tel.battChargeTodayKwh, 4.5f), "battery charge today 4.50 kWh");
     CHECK(nearf(tel.battDischargeTodayKwh, 3.2f), "battery discharge today 3.20 kWh");
-    CHECK((tel.validMask & (TF_BATT_SOC | TF_BATT_VOLTAGE | TF_BATT_CURRENT | TF_BATT_POWER |
-                            TF_BATT_TEMP | TF_BATT_ENERGY)) ==
-              (TF_BATT_SOC | TF_BATT_VOLTAGE | TF_BATT_CURRENT | TF_BATT_POWER | TF_BATT_TEMP |
-               TF_BATT_ENERGY),
+    CHECK((tel.validMask & (TF_BATT_SOC | TF_BATT_SOH | TF_BATT_VOLTAGE | TF_BATT_CURRENT |
+                            TF_BATT_POWER | TF_BATT_TEMP | TF_BATT_ENERGY)) ==
+              (TF_BATT_SOC | TF_BATT_SOH | TF_BATT_VOLTAGE | TF_BATT_CURRENT | TF_BATT_POWER |
+               TF_BATT_TEMP | TF_BATT_ENERGY),
           "all battery valid bits set");
     CHECK((tel.validMask & TF_PV_POWER) == 0, "SOC decode does not set PV bits");
+
+    svefix::RegMap bad = svefix::make_soc_block();
+    bad.set(inverter::kRegBatterySoh, 0xFFFF);
+    Telemetry rejected{};
+    CHECK(decode_regmap(bad, 0x2000, rejected),
+          "SOC block with out-of-range SOH still decodes");
+    CHECK((rejected.validMask & TF_BATT_SOH) == 0,
+          "out-of-range SOH leaves its valid bit clear");
   }
 
   // ---- rejection paths ---------------------------------------------------

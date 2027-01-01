@@ -20,10 +20,10 @@ project does **not** implement a separate battery BMS BLE connection.
 
 - **SVE inverter over BLE**: GATT service `FF10`, write `FF11`, notify `FF12`;
   Modbus RTU slave 1 with read function `0x03`. Decodes PV1/PV2/total, inverter
-  temperature, grid, load, backup, smart load, generator, battery SOC/voltage/
-  current/power/temperature and energy counters.
+  temperature, grid, load, backup, smart load, generator, battery SOC/SOH/
+  voltage/current/power/temperature and energy counters.
 - **Home Assistant integration**: the `sve_bridge` custom component polls
-  `/api/state` every 2 seconds and creates one device with 31 telemetry sensors,
+  `/api/state` every 2 seconds and creates one device with 32 telemetry sensors,
   4 diagnostic sensors (disabled by default) and 2 connectivity binary sensors.
   It supports mDNS/zeroconf discovery, reconfiguration, translated entity names
   and exceptions, custom icons and downloadable diagnostics. No HA token is
@@ -103,7 +103,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.11**. It is built without a display, touch
+The headless firmware is **sve-s3 0.12**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -196,7 +196,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.11` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.12` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -305,7 +305,7 @@ Default host is `http://sve-s3.local/` (DHCP hostname `sve-s3`). The main
 read-only routes are:
 
 - `GET /api/state` — full telemetry snapshot: `inverter` fields, the `battery`
-  object (SOC/voltage/current/power/temperature), connection and BLE diagnostics,
+  object (SOC/SOH/voltage/current/power/temperature), connection and BLE diagnostics,
   firmware version/build, and HA push status.
 - `GET /api/info` — service descriptor and target flash layout (`ota_target`:
   `16mb`, `8mb`, `4mb` or `unknown`). The local OTA page uses it to select the
@@ -334,7 +334,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.11` at the time of writing).
+  (`sve-s3 0.12` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -348,9 +348,9 @@ values come from the inverter's own battery registers.
 
 ### Supported functionality
 
-- **31 telemetry sensors**: PV1/PV2/total power and voltages/currents, grid
+- **32 telemetry sensors**: PV1/PV2/total power and voltages/currents, grid
   voltage/frequency/power, load/backup/smart load/generator power, inverter
-  temperature, work mode, battery SOC/voltage/current/power/temperature, and
+  temperature, work mode, battery SOC/SOH/voltage/current/power/temperature, and
   energy counters (today and lifetime).
 - **4 diagnostic sensors** (disabled by default): firmware, build, inverter
   frames and inverter errors. Enable them from the entity settings if needed.
@@ -358,6 +358,12 @@ values come from the inverter's own battery registers.
 - **Grid connected** comes from bit 13 of the inverter's `0x104A` status word
   (0 = grid working, 1 = grid none). It is **unknown** until the bridge has read
   that word; it is never inferred from grid voltage or power.
+- **Battery SOH** comes from the 16-bit word at `0x2016` in the inverter's
+  readable `0x2000` battery block. SolarTouch 6.17.9 maps that word to
+  `batterySOH` (`T[147]` in its BLE state parser) and shows it for non-lead-acid
+  batteries. The bridge publishes `battery.soh` only when the word is 0–100%;
+  values outside that range leave the SOH valid bit clear. No separate battery
+  BMS connection is used.
 - **Discovery**: the bridge advertises the mDNS service `sve-s3._http._tcp`;
   Home Assistant offers it for confirmation. Existing entries are updated to
   the newly discovered host/port when the unique bridge identity matches.

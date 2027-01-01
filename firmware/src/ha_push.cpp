@@ -25,7 +25,7 @@ enum class Field : uint8_t {
   PV_TOTAL_POWER, PV1_VOLTAGE, PV1_CURRENT, PV1_POWER,
   PV2_VOLTAGE, PV2_CURRENT, PV2_POWER,
   GRID_VOLTAGE, GRID_FREQ, GRID_POWER, LOAD_POWER,
-  BATT_SOC, BATT_VOLTAGE, BATT_CURRENT, BATT_POWER, BATT_TEMP,
+  BATT_SOC, BATT_SOH, BATT_VOLTAGE, BATT_CURRENT, BATT_POWER, BATT_TEMP,
   INVERTER_TEMP,
   INV_CONNECTED,
   BACKUP_POWER, SMART_POWER, GEN_POWER, WORK_MODE,
@@ -62,6 +62,7 @@ const Def kDefs[] = {
   {"sensor.sve_grid_power",       Field::GRID_POWER,       TF_GRID_POWER,      0, 0, "W",   "power",     "measurement", "SVE Grid Power"},
   {"sensor.sve_load_power",       Field::LOAD_POWER,       TF_LOAD_POWER,      0, 0, "W",   "power",     "measurement", "SVE Load Power"},
   {"sensor.sve_battery_soc",      Field::BATT_SOC,         TF_BATT_SOC,        0, 0, "%",   "battery",   "measurement", "SVE Battery SOC"},
+  {"sensor.sve_battery_soh",      Field::BATT_SOH,         TF_BATT_SOH,        0, 1, "%",   "",          "measurement", "SVE Battery SOH"},
   {"sensor.sve_battery_voltage",  Field::BATT_VOLTAGE,     TF_BATT_VOLTAGE,    1, 0, "V",   "voltage",   "measurement", "SVE Battery Voltage"},
   {"sensor.sve_battery_current",  Field::BATT_CURRENT,     TF_BATT_CURRENT,    2, 0, "A",   "current",   "measurement", "SVE Battery Current"},
   {"sensor.sve_battery_power",    Field::BATT_POWER,       TF_BATT_POWER,      1, 0, "W",   "power",     "measurement", "SVE Battery Power"},
@@ -109,6 +110,7 @@ float numeric_value(Field f, const Telemetry& t, const BleStatus& s) {
     case Field::GRID_POWER:       return t.gridPower;
     case Field::LOAD_POWER:       return t.loadPower;
     case Field::BATT_SOC:         return t.battSoc;
+    case Field::BATT_SOH:         return t.battSoh;
     case Field::BATT_VOLTAGE:     return t.battVoltage;
     case Field::BATT_CURRENT:     return t.battCurrent;
     case Field::BATT_POWER:       return t.battPower;

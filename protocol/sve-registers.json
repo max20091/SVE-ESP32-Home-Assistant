@@ -1,6 +1,7 @@
 {
   "title": "SVE/Senergytec inverter BLE Modbus register map (2-PV hybrid dashboard subset)",
   "generated": "2026-12-29",
+  "revision": "2027-01-02: 0x2016 battery SOH from SolarTouch 6.17.9; SVE Tech 0x2291 returns Modbus exception 0x02 on HB-SVE 1P/6K Plus DSP 340404. See sve-registers.md.",
   "source": {
     "apk": "APK/SVE Tech.apk (React Native/Hermes v96)",
     "bundle": "env/work/extract/sve/decompiled.js (1,609,438 lines, 65,284,906 bytes)",
@@ -2243,12 +2244,12 @@
       "words": 1,
       "type": "u16",
       "scale": 1,
-      "unit": "?",
-      "name": "(battery block unused)",
-      "appField": "(parsed only)",
-      "evidence": "getNewInverterInfo 516016",
-      "confidence": "unused",
-      "note": ""
+      "unit": "%",
+      "name": "Battery SOH (SolarTouch 6.17.9; unused in SVE Tech)",
+      "appField": "SolarTouch batterySOH = T[147]",
+      "evidence": "SolarTouch bundle 7,982,865 returnpkgData(t[2], UINT, 8192, 8214, 1) -> 0x2016; assigned at 7,995,724; live-validated 100% on HB-SVE 1P/6K Plus DSP 340404; SVE Tech getNewInverterInfo 516016 does not assign it",
+      "confidence": "live-validated",
+      "note": "Readable inside the 55-word 0x2000 block. The SVE Tech BATTERY_SOH__1 alias at 0x2291 returns Modbus exception 0x02 on this inverter."
     },
     {
       "address": "0x2017",

@@ -6,8 +6,8 @@ Android app; no app package or extracted app code is redistributed.
 
 | File | What it is | Provenance |
 |---|---|---|
-| `sve-registers.md` | SVE/Senergytec inverter BLE Modbus register map, framing and field decode, with app line citations | Static analysis of the SVE Tech React Native bundle |
-| `sve-registers.json` | Machine-readable version of the SVE register map | Same analysis |
+| `sve-registers.md` | SVE/Senergytec inverter BLE Modbus register map, framing and field decode, with app line citations | Static analysis of the SVE Tech React Native bundle; `0x2016` SOH from SolarTouch 6.17.9 |
+| `sve-registers.json` | Machine-readable version of the SVE register map | Same analysis; revised for SolarTouch `0x2016` SOH |
 | `sve-settings.md` | Installer password register, 134-setting advanced catalog, read blocks, Modbus `0x06` write/echo protocol, web auth model | Static analysis of the SVE Tech bundle; read-only live checks on a reference inverter |
 | `sve-settings-catalog.json` | Machine-readable 134-setting catalog used to generate the firmware (labels, groups, registers, types, units, options, sensitivity) | Static analysis of the SVE Tech bundle; labels/overrides curated for the firmware |
 
@@ -35,19 +35,26 @@ Synthetic SVE inverter frames used by the host tests are built in
   was not exercised on the live inverter.
 - Battery readings come from the inverter's `0x2000` block (SOC 0x2000,
   voltage 0x2006, current 0x2007, power 0x2009, charge/discharge energy
-  0x200B/0x200F, temperature 0x201B). They are inverter telemetry, not a
-  separate battery BMS protocol.
+  0x200B/0x200F, SOH 0x2016, temperature 0x201B). They are inverter telemetry,
+  not a separate battery BMS protocol. The SOH word comes from the SolarTouch
+  6.17.9 mapping; see `sve-registers.md`.
 
 The firmware uses only the BLE Modbus path for telemetry; cloud mode is not
 implemented.
 
 ## Verification status
 
-- Host tests: `firmware/tools/run_host_tests.sh` — 188 checks pass, including
+- Host tests: `firmware/tools/run_host_tests.sh` — 205 checks pass, including
   the generated settings catalog (coverage, unique ids/addresses, encoding of
   scaled values, time packing and enum validation), the browser Wi-Fi config
   blob (magic/version, lengths, reserved bytes, CRC32) and the security helpers
   (constant-time comparison, media-type/MAC/int parsing, switch validation).
+- Integration tests: 73 `pytest` tests, strict `mypy`, and 21 Node
+  `webflash` tests pass.
+- Battery SOH (`0x2016`) was live-validated on an HB-SVE 1P/6K Plus (DSP
+  340404) using the SolarTouch 6.17.9 mapping: 100 %, with the SOH valid bit
+  set. The SVE Tech app's `0x2291` `BATTERY_SOH__1` read returns Modbus
+  exception `0x02` on this inverter.
 - Live BLE against a real SVE inverter decoded identity, grid, load, battery
   and energy fields (PV values were zero at night).
 - PV/grid energy counters were live-validated: 0x1021 total PV is raw kWh;
@@ -70,8 +77,9 @@ implemented.
   covered by host tests.
 - Fields not proven by the app are left with their valid bit clear.
 
-The SVE-only **sve-s3 0.9** BLE-only build passes the host, integration and Node
-test suites; it has not been flashed on hardware in this pass.
+The SVE-only **sve-s3 0.12** BLE-only build passes the host, integration and
+Node test suites and has been OTA-flashed and verified on an HB-SVE 1P/6K Plus
+inverter (SOH 100 %, `inv_errors` 0).
 
 ## Privacy
 

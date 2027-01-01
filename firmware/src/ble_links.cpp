@@ -354,7 +354,7 @@ bool poll_inverter() {
   if (modbus::parse_response(g_asm.buffer(), g_asm.size(), 0x03, &r) != modbus::ParseError::Ok)
     return failed();
   // A late reply to an earlier request must not be decoded as this block: the
-  // four blocks have distinct byte counts, so require the requested size.
+  // polled blocks have distinct byte counts, so require the requested size.
   if (r.data_len != (size_t)words * 2) return failed();
   Telemetry t = copy_tel();
   inverter::Identity id{};
@@ -411,7 +411,12 @@ void service_inv_cmd() {
         modbus::Response r{};
         const modbus::ParseError pe = modbus::parse_response(g_asm.buffer(), g_asm.size(), 0x03, &r);
         if (pe != modbus::ParseError::Ok) {
-          snprintf(err, sizeof err, "read frame err=%u", (unsigned)pe);
+          if (g_asm.size() >= 3 && g_asm.buffer()[1] == 0x83) {
+            snprintf(err, sizeof err, "read frame err=%u exc=%u", (unsigned)pe,
+                     (unsigned)g_asm.buffer()[2]);
+          } else {
+            snprintf(err, sizeof err, "read frame err=%u", (unsigned)pe);
+          }
         } else if (r.data_len != (size_t)count * 2) {
           snprintf(err, sizeof err, "read len=%u want=%u", (unsigned)r.data_len, (unsigned)count * 2);
         } else {

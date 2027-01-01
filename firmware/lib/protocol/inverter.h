@@ -16,7 +16,8 @@
 //    547988-548086; single-value power fields use the app's own aggregation
 //    (sum of |phase power| / 10; getNewInverterInfo 518512-518595).
 //  - 0x2000 battery block (55 words): getParamterInfo 548139-548162 and
-//    547087-547164; 0x201B temperature from block 16 (547284).
+//    547087-547164; 0x201B temperature from block 16 (547284).  SOH at 0x2016
+//    is from SolarTouch 6.17.9, where it is mapped to batterySOH/T[147].
 //
 // Fields that the app does not prove are left untouched (valid bit clear):
 //   * battery state (charge/discharge) - no decoded status register,
@@ -36,8 +37,8 @@ struct Identity {
 
 // Block starts / lengths (words) from src/sve_regs.h.  The BLE task reads:
 //   0x1A00 x 48, 0x1010 x 104, 0x1300 x 126, 0x2000 x 55, optionally
-//   0x2100 x 98.  (The 0x1300 block is 126 words in the app; the task's 125
-//   words still covers every field decoded here.)
+//   0x2100 x 98.  (The 0x1300 block is 126 words in the app; the
+//   task's 125 words still covers every field decoded here.)
 //
 // Dispatches by register start address:
 //   0x1A00 -> decode_base_info
@@ -68,7 +69,8 @@ bool decode_flow(const uint8_t* data, size_t nbytes, Telemetry& tel);
 
 // data starts at register 0x2000.  SOC (0x2000), voltage (0x2006 u16/10 V),
 // current (0x2007 s32/100 A), power (0x2009 s32/10 W), charge/discharge today
-// energy (0x200B/0x200F u32/100 kWh) and battery temperature (0x201B, s16 C).
+// energy (0x200B/0x200F u32/100 kWh), battery SOH (0x2016, u16 percent) and
+// battery temperature (0x201B, s16 C).
 bool decode_soc(const uint8_t* data, size_t nbytes, Telemetry& tel);
 
 }  // namespace inverter

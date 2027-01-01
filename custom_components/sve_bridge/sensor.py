@@ -21,6 +21,7 @@ from .const import (
     TF_BATT_ENERGY,
     TF_BATT_POWER,
     TF_BATT_SOC,
+    TF_BATT_SOH,
     TF_BATT_TEMP,
     TF_BATT_VOLTAGE,
     TF_ENERGY_TODAY,
@@ -171,6 +172,14 @@ SENSOR_DESCRIPTIONS: tuple[SveSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         require_source="inverter",
         mask_bit=TF_BATT_SOC,
+    ),
+    SveSensorDescription(
+        key="battery_soh",
+        path=("battery", "soh"),
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        require_source="inverter",
+        mask_bit=TF_BATT_SOH,
     ),
     SveSensorDescription(
         key="battery_voltage",

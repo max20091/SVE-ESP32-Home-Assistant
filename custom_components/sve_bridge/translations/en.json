@@ -86,6 +86,9 @@
       "battery_soc": {
         "name": "Battery SOC"
       },
+      "battery_soh": {
+        "name": "Battery SOH"
+      },
       "battery_voltage": {
         "name": "Battery voltage"
       },

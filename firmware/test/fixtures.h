@@ -128,6 +128,7 @@ inline RegMap make_soc_block() {
   RegMap m;
   m.init(inverter::kAddrSoc, inverter::kAddrSocWords);
   m.set(0x2000, 78);       // SOC 78 %
+  m.set(0x2016, 97);       // SOH 97 %
   m.set(0x2006, 512);      // 51.2 V
   m.setS32(0x2007, 1250);  // raw +12.50 A = discharging; decoder flips sign
   m.setS32(0x2009, 6400);  // raw +640.0 W = discharging; decoder flips sign

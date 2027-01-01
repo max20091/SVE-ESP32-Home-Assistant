@@ -21,6 +21,7 @@ from custom_components.sve_bridge.const import (
     CONF_BRIDGE_ID,
     DOMAIN,
     TF_BATT_SOC,
+    TF_BATT_SOH,
     TF_INVERTER_TEMP,
     TF_PV_TOTAL_POWER,
 )
@@ -42,13 +43,16 @@ STATE: dict[str, Any] = {
     "serial": SERIAL,
     "inverter_connected": True,
     "inverter": {
-        "valid_mask": TF_PV_TOTAL_POWER | TF_BATT_SOC | TF_INVERTER_TEMP,
+        "valid_mask": (
+            TF_PV_TOTAL_POWER | TF_BATT_SOC | TF_BATT_SOH | TF_INVERTER_TEMP
+        ),
         "pv_total_power": 1234,
         "grid_connected": True,
         "temperature": 41.5,
     },
     "battery": {
         "soc": 67,
+        "soh": 97,
         "temp": 25.3,
     },
     "inv_frames": 10,
@@ -435,6 +439,9 @@ async def test_setup_entry_creates_entities(
     assert pv.name == "SVE PV total power"
     soc = hass.states.get("sensor.sve_battery_soc")
     assert soc is not None and soc.state == "67"
+    soh = hass.states.get("sensor.sve_battery_soh")
+    assert soh is not None and soh.state == "97"
+    assert soh.attributes.get("unit_of_measurement") == "%"
     temp = hass.states.get("sensor.sve_inverter_temperature")
     assert temp is not None and temp.state == "41.5"
 

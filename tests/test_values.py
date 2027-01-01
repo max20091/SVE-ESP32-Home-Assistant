@@ -10,7 +10,7 @@ SAMPLE = {
     "serial": "1234",
     "fw": "sve-s3 0.9",
     "inverter": {
-        "valid_mask": (1 << 3) | (1 << 12) | (1 << 28) | (1 << 32),
+        "valid_mask": (1 << 3) | (1 << 12) | (1 << 28) | (1 << 32) | (1 << 34),
         "grid_voltage": 237.1,
         "grid_freq": 50.0,
         "work_mode": 1,
@@ -18,13 +18,14 @@ SAMPLE = {
         "pv_power": float("nan"),
         "grid_connected": True,
     },
-    "battery": {"soc": 39, "temp": 25.0},
+    "battery": {"soc": 39, "soh": 97, "temp": 25.0},
 }
 
 
 def test_nested_walks_mappings_and_stops_on_missing_steps() -> None:
     """Nested values are read through mappings, otherwise None."""
     assert values.nested(SAMPLE, ("battery", "soc")) == 39
+    assert values.nested(SAMPLE, ("battery", "soh")) == 97
     assert values.nested(SAMPLE, ("battery", "missing", "deeper")) is None
     assert values.nested(SAMPLE, ("fw", "deeper")) is None
     assert values.nested(None, ("battery", "soc")) is None

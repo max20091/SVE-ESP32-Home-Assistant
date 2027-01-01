@@ -37,6 +37,7 @@ enum : uint64_t {
   // Extended validity bits (validMask is 64-bit).
   TF_INVERTER_TEMP = 1ull << 32,
   TF_GRID_CONNECTED = 1ull << 33,
+  TF_BATT_SOH     = 1ull << 34,
 };
 
 #if defined(__cpp_aggregate_paren_init) || __cplusplus >= 202002L
@@ -60,9 +61,10 @@ struct Telemetry {
   float gridImportTotalKwh = 0, gridExportTotalKwh = 0;
   float loadTodayKwh = 0, loadTotalKwh = 0, battChargeTodayKwh = 0, battDischargeTodayKwh = 0;
 
-  // Battery values read from the SVE inverter's 0x2000 block.
+  // Battery values come from the SVE inverter's 0x2000 block, including the
+  // battery SOH word at 0x2016.
   float battVoltage = 0, battCurrent = 0, battPower = 0;
-  float battSoc = 0, battTempC = 0;
+  float battSoc = 0, battSoh = 0, battTempC = 0;
 
   bool gridConnected = false;   // 0x104A bit 13: 0 = WORKING, 1 = NONE
   bool pv2Present = true;       // SVE inverter has two PV inputs

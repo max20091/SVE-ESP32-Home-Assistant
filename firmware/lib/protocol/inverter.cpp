@@ -278,6 +278,11 @@ bool decode_soc(const uint8_t* data, size_t nbytes, Telemetry& tel) {
     tel.set(TF_BATT_SOC, tel.battSoc, (float)u16);
     any = true;
   }
+  if (v.u16(kRegBatterySoh, &u16)) {
+    // SolarTouch 6.17.9 maps batterySOH to this word in the 0x2000 block.
+    if (u16 <= 100) tel.set(TF_BATT_SOH, tel.battSoh, (float)u16);
+    any = true;
+  }
   if (v.u16(kRegBatteryVoltage, &u16)) {
     tel.set(TF_BATT_VOLTAGE, tel.battVoltage, (float)u16 / kVoltDiv);
     any = true;

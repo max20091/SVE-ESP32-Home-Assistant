@@ -1,11 +1,14 @@
 # SVE/Senergytec inverter BLE Modbus register map
 
+Revision 2027-01-02: SolarTouch 6.17.9 maps battery SOH to `0x2016` in the readable `0x2000` block (second battery `0x2216`). SVE Tech's `0x2291` `BATTERY_SOH__1` read returns Modbus exception `0x02` on HB-SVE 1P/6K Plus (DSP 340404). See "SolarTouch 6.17.9 local SOH mapping" at the end.
+
 Generated 2026-12-29 from static analysis of SVE Tech APK (React Native/Hermes v96). Companion machine-readable file: sve-registers.json.
 
 ## Source and provenance
 
 - Decompiled bundle: the decompiled SVE Tech bundle (analysis workspace) (1,609,438 lines, 65,284,906 bytes).
 - WARNING: there is a second copy of the BLE decoder after ~line 563000 (getInverterInfo at 569139, getNewInverterInfo at 576495, getParamterInfo at 598486). All line ranges below are from the FIRST copy.
+- SolarTouch 6.17.9: `APK/SolarTouch_6.17.9_APKPure.apk` (`com.cloudinverter.e`), plain React Native bundle `assets/index.android.bundle` (11,591,957 bytes); used for the `0x2016`/`0x2216` SOH mapping.
 - Cloud API module is separate at line 1363xxx+.
 - Rows are proven by the app code unless marked scaling-ambiguous, unproven, or unused.
 
@@ -81,8 +84,9 @@ Returned gridAndNormalLoadpower = [r3[0], r3[1], r3[2], "", r3[5]] = [0x1300,0x1
 | 0x200F | 2 | u32 | 10 energy | Battery discharge today |
 | 0x2011 | 2 | u32 | 10 energy | Battery discharge total |
 | 0x2013 | 1 | u16 | 1 bitfield/error | BATTERY_ERROR_CODE |
+| 0x2016 | 1 | u16 | 1 % | Battery SOH (SolarTouch 6.17.9; unused in SVE Tech; live-validated) |
 
-Battery 2 mirror at 0x2200-0x2236 (55-word read; 517482-517856): SOC 0x2200, voltage 0x2206, current 0x2207, power 0x2209, charge/discharge energies 0x220B/0x220D/0x220F/0x2211, error 0x2213, temp 0x221B.
+Battery 2 mirror at 0x2200-0x2236 (55-word read; 517482-517856): SOC 0x2200, voltage 0x2206, current 0x2207, power 0x2209, charge/discharge energies 0x220B/0x220D/0x220F/0x2211, error 0x2213, SOH 0x2216 (SolarTouch 6.17.9; not live-verified), temp 0x221B.
 
 getInverterFlow reads 0x2013 (1 word) as the fourth warning-code word. getNewInverterInfo warningCode order = 0x101F,0x101E,0x1020,0x2013,0x2213,0x2027; bmswarningCode = 0x2003,0x2004,0x2203,0x2204 (518843-518966).
 
@@ -114,7 +118,7 @@ getModbusVer (490704-490753): if v<1000 -> round(v/256) + "." + (v%256), each ze
 | 3 | 0x1080 | 44 | 0x10AB | PV5..PV15 |
 | 4 | 0x1300 | 100 | 0x1363 | grid/load/backup powers, voltages, currents, frequencies, energies, apparent powers |
 | 5 | 0x136A | 20 | 0x137D | GEN/SmartLoad 3-phase V/I/P/F and today/total energy |
-| 6 | 0x2000 | 55 | 0x2036 | SOC, temp, voltage, current, power, charge/discharge energies, error/warning words |
+| 6 | 0x2000 | 55 | 0x2036 | SOC, SOH 0x2016, temp, voltage, current, power, charge/discharge energies, error/warning words |
 | 7 | 0x2100 | 98 | 0x2161 | work mode, time-control slots, battery settings, grid-charge enable, gen/smartload settings, percentages |
 | 8 | 0x2200 | 55 | 0x2236 | second battery mirror |
 | 9 | 0x1A00 | 48 | 0x1A2F | model, item number, serial, modbus/DSP versions/build dates |
@@ -289,7 +293,7 @@ Cloud status/info calls use a fixed ModbusArr: ["1A18","1A44","1A45","1A46","1A4
 | 0x2013 | 1 | u16 | 1 | bitfield/error | BATTERY_ERROR_CODE | battery error; warningCode chunk 4 in getInverterFlow | proven | getInverterFlow 521234-522160; getNewInverterInfo 518881-518889; ADDRESS BATTERY_ERROR_CODE=0x2013 |
 | 0x2014 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
 | 0x2015 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
-| 0x2016 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
+| 0x2016 | 1 | u16 | 1 | % | Battery SOH (SolarTouch 6.17.9; unused in SVE Tech) | SolarTouch batterySOH = T[147] | live-validated | SolarTouch bundle 7,982,865 (base 8192 / 0x2000, target 8214 / 0x2016), assigned at 7,995,724; live 100% on HB-SVE 1P/6K Plus DSP 340404; SVE Tech getNewInverterInfo 516016 leaves it unused |
 | 0x2017 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
 | 0x2018 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
 | 0x2019 | 1 | u16 | 1 | ? | (battery block unused) | (parsed only) | unused | getNewInverterInfo 516016 |
@@ -431,3 +435,18 @@ HYB_WORK_MODE: {"GEN":{"NONE_1":0,"GENERATOR":1,"SMART_LOAD":2,"INVERTER":3,"NON
 BATTERY_TYPE: {"Unavailable":0,"Lead_Acid":1,"PYLON":2,"Dyness":3,"Aobo":4,"UZ":5,"VestWoods":6,"XinYi":7,"Pure_Drive":8,"STELTEC":9,"PYLON_Force_H1":10,"BST":11,"RS_BATLIO_5120":12,"ONESTO":13,"BYD":14,"CPS_ESSR_L1_Series":15,"CYG":16,"Lithium_Valley":17,"RS_BATLIO_4800":18,"Sunwoda":19,"Pomega":20,"CPS_ESS_KS1_16":21,"Midea":22,"HQSOL":23,"BPE_Batteries":24,"DMEGC":25,"PrimeX_LV":26,"SET_LV":27,"WECO_HV":129,"UZ_HV":130,"VestWoods_HV":131,"BYD_HV":132,"Dyness_HV":133,"iPotisEdge_HV":134,"RS_BATLIO_5300_T":135,"CPS_ESSR_H1_Series":136,"Powerwalker":137,"PrimeX_HV":138,"HQSOL_GST":139}
 
 ERRORCODE: {"ErrorCode0":"A0-Grid over voltage","ErrorCode1":"A1-Grid under voltage","ErrorCode2":"A2-Grid absent","ErrorCode3":"A3-Grid over frequency","ErrorCode4":"A4-Grid under frequency","ErrorCode5":"B0-PV over voltage","ErrorCode6":"B1-PV insulation abnormal","ErrorCode7":"B2-Leakage current abnormal","ErrorCode8":"CL-Inverter in power limit state","ErrorCode9":"C0-Internal power supply abnormal","ErrorCode10":"B3-PV string abnormal","ErrorCode11":"B4-PV under voltage","ErrorCode12":"B5-PV irradiation weak","ErrorCode13":"A6-Grid abnormal","ErrorCode14":"C1-Arc fault detection","ErrorCode15":"A7-Grid over mean voltage","ErrorCode16":"C2-Inverter over dc-bias current","ErrorCode17":"C3-Inverter relay abnormal","ErrorCode18":"CN-Remote off","ErrorCode19":"C5-Inverter over temperature","ErrorCode20":"C6-GFCI abnormal","ErrorCode21":"B7-PV string reverse","ErrorCode22":"C7-System type error","ErrorCode23":"C8-Fan abnormal","ErrorCode24":"C9-Unbalance Dc-link voltage","ErrorCode25":"CA-Dc-link over voltage","ErrorCode26":"CB-Internal communication error","ErrorCode27":"CC-Software incompatibility","ErrorCode28":"CD-Internal storage error","ErrorCode29":"CE-Data inconsistency","ErrorCode30":"CF-Inverter abnormal","ErrorCode31":"CG-BOOST abnormal","ErrorCode32":"Reserved","ErrorCode33":"Logger/E-Display EEPROM fail","ErrorCode34":"Arc fault detection","ErrorCode35":"PID device abnormal","ErrorCode36":"CP-AFCI lost","ErrorCode37":"CH-Data logger lost","ErrorCode38":"CJ-Meter lost","ErrorCode39":"Inverter lost","ErrorCode40":"A8-Grid N abnormal","ErrorCode41":"Surge Protection Devices (SPD) defective","ErrorCode42":"Parallel ID warning","ErrorCode43":"Parallel SYN signal warning","ErrorCode44":"Parallel BAT abnormal","ErrorCode45":"Parallel GRID abnormal","ErrorCode46":"GEN voltage abnormal","ErrorCode47":"Reserved","ErrorCode48":"D1-Battery absent","ErrorCode49":"D2-Battery over volt","ErrorCode50":"D3-Battery under volt","ErrorCode51":"D4-Battery discharge over current","ErrorCode52":"D5-Battery over tempreture","ErrorCode53":"D6-Battery under tempreture","ErrorCode54":"A8-Neutral live wire reversed","ErrorCode55":"D7-Backup output voltage abnormal","ErrorCode56":"D8-Communication loss(Inverter-BMS)","ErrorCode57":"D9-Internal communication loss(E-M)","ErrorCode58":"DA-Internal communication loss(M-D)","ErrorCode59":"CU-Dc-dc abnormal","ErrorCode60":"CP-Backup over dc-bias voltage","ErrorCode61":"DB-Backup short circuit","ErrorCode62":"DC-Backup over load","ErrorCode63":"Reserved"}
+
+## SolarTouch 6.17.9 local SOH mapping
+
+Source: `APK/SolarTouch_6.17.9_APKPure.apk` (`com.cloudinverter.e`, versionName 6.17.9). Its `assets/index.android.bundle` is plain minified React Native JavaScript (11,591,957 bytes), not Hermes. The BLE code uses the same service `FF10`, write `FF11`, notify `FF12`; no separate battery-BMS BLE service was found.
+
+The local hybrid parser builds its results array `T` at bundle char ~7,970,526. It reads SOH directly from the battery blocks:
+
+- `T[147] = returnpkgData(t[2], UINT, 8192, 8214, 1)` (char 7,982,865): base `0x2000`, target `0x2016`, 1 word.
+- `T[148] = returnpkgData(t[15], UINT, 8704, 8726, 1)` (char 7,982,935): base `0x2200`, target `0x2216`, 1 word (second battery; not verified on a single-battery unit).
+
+At char 7,995,724 the app assigns `battery.batterySOH = T[147]` and `battery2.batterySOH = T[148]`. `batteryType` is `T[149]` = register `0x2110`; the UI at char ~8,026,216 includes the SOH row only when `batteryType !== 1` (lead-acid hides it). The app also has cloud SOH labels (`CloudHybDetail.Battery.SOH`), not used here.
+
+Live check on an HB-SVE 1P/6K Plus (DSP 340404, Modbus version 1049): the 55-word `0x2000` read succeeds and `0x2016` decodes as 100 %. The firmware publishes `battery.soh = 100`, `inverter.batt_soh = 100`, valid-mask bit 34, with `inv_errors = 0` over 58 frames.
+
+In contrast, SVE Tech's `BATTERY_SOH__1` at `0x2291` (and counts 2 and 4, plus every tested read covering `0x2280`-`0x22BF`) returns Modbus exception `0x02` (illegal data address) on this inverter. Use `0x2016`, not `0x2291`, for SOH on this model.

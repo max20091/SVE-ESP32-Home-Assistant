@@ -78,7 +78,7 @@
 // ArduinoOTA (espota/UDP) is unused: updates go through the HTTP /update handler,
 // which needs no extra libraries. Dropping it frees ~40 KB of flash.
 #define OTA_ENABLE 0
-#define FW_VERSION "sve-s3 0.11"
+#define FW_VERSION "sve-s3 0.12"
 #define OTA_HOSTNAME "sve-s3"
 #define OTA_PASSWORD ""
 

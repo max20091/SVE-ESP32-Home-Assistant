@@ -283,6 +283,11 @@ void handleState() {
   i["batt_current"] = t.battCurrent;
   i["batt_power"] = t.battPower;
   i["batt_soc"] = t.battSoc;
+  if (t.validMask & TF_BATT_SOH) {
+    i["batt_soh"] = t.battSoh;
+  } else {
+    i["batt_soh"] = nullptr;
+  }
   i["valid_mask"] = t.validMask;
 
   JsonObject b = doc["battery"].to<JsonObject>();
@@ -290,6 +295,11 @@ void handleState() {
   b["current"] = t.battCurrent;
   b["power"] = t.battPower;
   b["soc"] = t.battSoc;
+  if (t.validMask & TF_BATT_SOH) {
+    b["soh"] = t.battSoh;
+  } else {
+    b["soh"] = nullptr;
+  }
   b["temp"] = t.battTempC;
 
 
