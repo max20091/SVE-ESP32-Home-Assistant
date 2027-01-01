@@ -12,6 +12,10 @@ project does **not** implement a separate battery BMS BLE connection.
 - Repository: <https://github.com/max20091/SVE-ESP32-Home-Assistant>
 - Browser USB flasher: <https://max20091.github.io/SVE-ESP32-Home-Assistant/>
 
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open SVE Bridge in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=max20091&repository=SVE-ESP32-Home-Assistant&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
 ## Features
 
 - **SVE inverter over BLE**: GATT service `FF10`, write `FF11`, notify `FF12`;
@@ -52,16 +56,18 @@ project does **not** implement a separate battery BMS BLE connection.
 | `firmware/test/` | Host (g++) tests and synthetic SVE fixtures |
 | `firmware/tools/` | Host test runner, generators, build stamp and web-flasher packager |
 | `protocol/` | SVE register maps, settings catalog and protocol references |
-| `custom_components/sve_bridge/` | HACS custom integration, Platinum-ready implementation |
+| `custom_components/sve_bridge/` | Marketplace/HACS custom integration, Platinum-ready implementation |
 | `custom_components/sve_bridge/quality_scale.yaml` | Integration quality scale rule status |
 | `tests/` | Python tests for helpers, config/discovery/reconfigure flows, diagnostics and setup |
 | `pyproject.toml` | Strict mypy and coverage configuration |
 | `webflash/` | Static browser USB flasher and packaged public firmware |
 | `.github/workflows/pages.yml` | GitHub Pages deployment of `webflash/` |
 | `.github/workflows/tests.yml` | Integration tests, coverage and strict mypy in CI |
+| `.github/workflows/validate.yml` | Marketplace validation action in CI |
+| `.github/workflows/hassfest.yml` | Home Assistant hassfest validation in CI |
 | `licenses/` | Full third-party license texts and component mapping |
 | `THIRD_PARTY_NOTICES.md` | Third-party credits and license summary |
-| `hacs.json` | HACS metadata (minimum Home Assistant 2026.10.0) |
+| `hacs.json` | Marketplace metadata (minimum Home Assistant 2026.10.0) |
 
 ## Build and flash
 
@@ -262,11 +268,12 @@ login; `/api/ble` also reports its state. Other privileged routes require
 `X-SVE-Admin` or an unlocked settings session token; public telemetry and
 `/api/info` do not.
 
-## Home Assistant integration (HACS)
+## Home Assistant integration (Marketplace / HACS)
 
-The repository root is a HACS integration repository: `hacs.json` and
-`custom_components/sve_bridge/` are at the top level. The integration is a
-custom component and talks only to the ESP32 bridge's local HTTP API.
+The repository root is a custom integration repository for the Home Assistant
+Marketplace (and older HACS releases): `hacs.json` and
+`custom_components/sve_bridge/` are at the top level. The integration talks
+only to the ESP32 bridge's local HTTP API.
 
 ### Supported devices
 
@@ -313,20 +320,31 @@ installer page; the device page links to it.
 
 ### Installation
 
-HACS:
+<!-- ha-marketplace:exclude-start -->
+Install from the repository link:
 
-1. Add `https://github.com/max20091/SVE-ESP32-Home-Assistant` in HACS as a
-   custom repository of type **Integration**.
-2. Install **SVE Bridge** and restart Home Assistant.
-3. Open **Settings → Devices & services → Add integration** and choose
+- **Home Assistant 2026.11 or newer (Marketplace):** open
+  [SVE Bridge in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=max20091&repository=SVE-ESP32-Home-Assistant&category=integration)
+  and choose **Install**, or add
+  `https://github.com/max20091/SVE-ESP32-Home-Assistant` with **Add from link**.
+- **HACS on Home Assistant before 2026.11:** add
+  `https://github.com/max20091/SVE-ESP32-Home-Assistant` as a custom repository
+  of type **Integration**, then install **SVE Bridge**.
+- **Manual:** copy `custom_components/sve_bridge` into the Home Assistant
+  configuration directory and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
+
+After the integration is installed:
+
+1. Restart Home Assistant if the installer asks for it (Marketplace installs
+   with a config flow load immediately; manual installs and updates need a
+   restart).
+2. Open **Settings → Devices & services → Add integration** and choose
    **SVE Bridge**. If the bridge is discovered through mDNS, confirm the
    discovered device instead.
-4. Enter the bridge host and HTTP port (defaults: `sve-s3.local`, `80`).
-5. The **SVE** device page links to the board's local page.
-
-Manual installation: copy `custom_components/sve_bridge` into the Home
-Assistant configuration directory, restart Home Assistant, then add the
-integration as above.
+3. Enter the bridge host and HTTP port (defaults: `sve-s3.local`, `80`).
+4. The **SVE** device page links to the board's local page.
 
 The integration verifies `/api/info` and `/api/state` before creating an entry,
 and uses the inverter serial (falling back to the bridge MAC) as the unique ID.
@@ -359,8 +377,8 @@ IDs follow the device name, for example `sensor.sve_pv_total_power`,
 
 1. Open **Settings → Devices & services → SVE Bridge** and delete the
    integration entry. This removes its entities and device from Home Assistant.
-2. If installed with HACS, remove **SVE Bridge** from HACS (or remove the
-   custom repository) and restart Home Assistant.
+2. If installed from the Marketplace or HACS, remove **SVE Bridge** from the
+   Marketplace (or HACS) panel and restart Home Assistant if prompted.
 3. If installed manually, delete `custom_components/sve_bridge` from the Home
    Assistant configuration directory and restart Home Assistant.
 

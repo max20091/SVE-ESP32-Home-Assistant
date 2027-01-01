@@ -87,6 +87,14 @@ extracted application code are included in this repository. The protocol
 specifications in `protocol/` are independently written transcriptions and
 notes.
 
+## SVE brand images
+
+The integration brand images in `custom_components/sve_bridge/brand/` are
+derived from the SVE logo published at
+<https://sve.vn/wp-content/uploads/2025/10/SVE-Technology.svg>. SVE and the SVE
+logo are the property of their respective owner and are used here to identify
+compatible SVE/Senergytec equipment.
+
 ## Build and test tooling
 
 These tools are used to build or test the project and are not redistributed:

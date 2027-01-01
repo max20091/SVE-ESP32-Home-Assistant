@@ -39,9 +39,12 @@ access token is required.
 
 ## Install
 
-1. Add `https://github.com/max20091/SVE-ESP32-Home-Assistant` to HACS as a
-   custom repository of type **Integration**.
-2. Install **SVE Bridge** and restart Home Assistant.
+1. Open
+   [SVE Bridge in the Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=max20091&repository=SVE-ESP32-Home-Assistant&category=integration)
+   and choose **Install**. On Home Assistant before 2026.11, add this
+   repository in HACS as a custom repository of type **Integration** and
+   install **SVE Bridge**.
+2. Restart Home Assistant if the installer asks.
 3. Open **Settings → Devices & services → Add integration** and choose
    **SVE Bridge**. A bridge discovered through mDNS can be confirmed instead.
 4. Enter the bridge host (default `sve-s3.local`) and port (default `80`).
