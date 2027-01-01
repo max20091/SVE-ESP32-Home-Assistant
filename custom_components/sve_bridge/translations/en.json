@@ -17,8 +17,8 @@
         "title": "Reconfigure SVE Bridge",
         "description": "Update the bridge address. The integration verifies that the same device answers before saving.",
         "data": {
-          "host": "Host",
-          "port": "HTTP port"
+          "host": "[%key:component::sve_bridge::config::step::user::data::host%]",
+          "port": "[%key:component::sve_bridge::config::step::user::data::port%]"
         },
         "data_description": {
           "host": "New hostname or IP address of the SVE bridge.",

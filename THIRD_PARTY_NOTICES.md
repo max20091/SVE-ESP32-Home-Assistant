@@ -43,7 +43,7 @@ Home Assistant Core declares `probatio` and `aiohttp` as its own dependencies.
 
 | Component | Version tested | License | Upstream |
 |---|---|---|---|
-| **Home Assistant Core** | 2026.10.4 (minimum 2026.9.0) | Apache-2.0 | https://github.com/home-assistant/core |
+| **Home Assistant Core** | 2026.10.4 (minimum 2026.10.0) | Apache-2.0 | https://github.com/home-assistant/core |
 | **probatio** | 0.13.0 — imported by `config_flow.py` | MIT | https://github.com/frenck/probatio |
 | **aiohttp** | 3.14.5 — provided by Home Assistant | Apache-2.0 AND MIT (bundled llhttp) | https://github.com/aio-libs/aiohttp |
 | **pytest-homeassistant-custom-component** | 0.13.375 — test harness | MIT | https://github.com/MatthewFlamm/pytest-homeassistant-custom-component |
