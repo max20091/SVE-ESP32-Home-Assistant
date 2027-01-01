@@ -110,22 +110,33 @@ pio run -e esp32s3_headless_4mb_public
 pio run -e esp32s3_headless_8mb_public
 ```
 
-The browser flasher packager is for the **16 MB** target only:
+Package all three browser targets:
 
 ```bash
-python3 tools/package_webflash.py --build-dir .pio/build/esp32s3_headless_public
+# 16 MB (manifest.json / build-info.json / fw/)
+python3 tools/package_webflash.py --target 16mb --build-dir .pio/build/esp32s3_headless_public
+
+# 8 MB (manifest-8mb.json / build-info-8mb.json / fw-8mb/)
+python3 tools/package_webflash.py --target 8mb --build-dir .pio/build/esp32s3_headless_8mb_public
+
+# 4 MB (manifest-4mb.json / build-info-4mb.json / fw-4mb/)
+python3 tools/package_webflash.py --target 4mb --build-dir .pio/build/esp32s3_headless_4mb_public
 ```
 
-The packager verifies the 16 MB partition table and offsets, refuses to package
-if a local `secrets.h` value is found in the public application image, copies
-the four flash parts and writes `webflash/manifest.json` and
-`webflash/build-info.json`. It needs `PLATFORMIO_CORE_DIR` only when your
-PlatformIO core is not in the default location. The 4 MB and 8 MB public builds
-are for USB flashing/OTA; the published browser flasher does not include a
-small-board manifest yet.
+The packager selects the matching partition CSV and expected offsets for
+`--target`, verifies the partition table, refuses to package if a local
+`secrets.h` value is found in the public application image, copies the four
+flash parts and writes a target-specific manifest and build-info. The 16 MB
+target keeps `webflash/manifest.json`, `webflash/build-info.json` and
+`webflash/fw/`; 8 MB uses `manifest-8mb.json`, `build-info-8mb.json` and
+`fw-8mb/`; 4 MB uses `manifest-4mb.json`, `build-info-4mb.json` and
+`fw-4mb/`. It needs `PLATFORMIO_CORE_DIR` only when your PlatformIO core is
+not in the default location. Run the matching build immediately before
+packaging it so the build stamp stays aligned.
 
-The packaged 16 MB image is published in `webflash/fw/` with its current
-version, size, build timestamp and SHA-256 in [webflash/build-info.json](webflash/build-info.json).
+The web flasher has a manual 16 MB / 8 MB / 4 MB selector; flash size is not
+auto-detected. Each selected target serves its own image and metadata, with
+version, size, build timestamp and SHA-256 in the target's `build-info`.
 
 ### Flash layout (16 MB)
 
@@ -161,10 +172,11 @@ about 29.3% of its 3.75 MiB app slot.
 The `wifi` partition stores an optional 112-byte config blob (`SVW1` magic,
 version 1, SSID/password lengths, NUL-terminated fields and a CRC32). The
 firmware locates the partition by name, so the blob format is identical across
-layouts. The 16 MB browser flasher writes the full 16 KiB partition at
-`0xFD0000` with `0xFF` padding. Without a valid blob the firmware falls back to
-compiled `SECRET_WIFI_SSID`/`SECRET_WIFI_PASS`, which are empty in the public
-build.
+layouts. The browser flasher adds the selected target's Wi-Fi partition at its
+layout-specific offset (16 MB: `0xFD0000`, 8 MB: `0x790000`, 4 MB:
+`0x390000`) with `0xFF` padding. Without a valid blob the firmware falls back
+to compiled `SECRET_WIFI_SSID`/`SECRET_WIFI_PASS`, which are empty in the
+public build.
 
 Changing the partition table requires a USB flash once; OTA updates replace
 an app slot only. Leave the installer's **Erase device** unchecked to preserve
@@ -173,19 +185,21 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB** `sve-s3 0.9` image over a USB data cable. It can also store a 2.4 GHz
-Wi-Fi network in the dedicated `wifi` partition, so no rebuild is needed per
-network. The 4 MB/8 MB build targets have their own partition tables and are not
-part of this 16 MB package.
+**16 MB, 8 MB or 4 MB** `sve-s3 0.9` image selected on the page over a USB data
+cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
+partition, so no rebuild is needed per network. The page cannot detect flash
+size; select the layout printed on the ESP32-S3 module.
 
 1. Open <https://max20091.github.io/SVE-ESP32-Home-Assistant/> (GitHub Pages,
    deployed from `webflash/` by `.github/workflows/pages.yml`) or serve the
    folder on HTTPS/localhost. Do not open `index.html` via `file://`.
-2. Choose **Enter Wi-Fi** and type the network name/password, or **Keep
+2. Select the module flash size (**16 MB**, **8 MB** or **4 MB**) in the setup
+   panel. ESP Web Tools detects the chip family, but not the flash size.
+3. Choose **Enter Wi-Fi** and type the network name/password, or **Keep
    existing Wi-Fi** to preserve an existing `wifi` partition.
-3. Click **Install firmware**, choose the serial port, and leave **Erase device**
+4. Click **Install firmware**, choose the serial port, and leave **Erase device**
    unchecked unless you want a clean install.
-4. After reboot the board normally appears at `http://sve-s3.local/`. If it
+5. After reboot the board normally appears at `http://sve-s3.local/`. If it
    cannot join the network it starts the setup AP **SVE-S3-Headless** at
    `http://192.168.4.1/`.
 
@@ -445,7 +459,7 @@ python -m pytest --cov=custom_components.sve_bridge --cov-report=term-missing
 python -m mypy
 ```
 
-The current tree passes **188 firmware host checks**, **13 Node tests** and
+The current tree passes **188 firmware host checks**, **16 Node tests** and
 **73 Home Assistant tests**, with **99.8% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
 Node tests; the page was not exercised in a real browser, no serial port was

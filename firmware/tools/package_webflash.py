@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Assemble the 16 MB browser-flasher assets from a public firmware build.
+"""Assemble browser-flasher assets for a selected ESP32-S3 flash layout.
 
 This verifies the partition table, checks that no local secrets.h value leaked
-into the public application image, copies the four flash parts, and writes
-webflash/manifest.json plus webflash/build-info.json.
+into the public application image, copies the four flash parts, and writes the
+selected target's manifest and build-info under webflash/.
 
-The 4 MB and 8 MB build targets use different partition tables and offsets and
-are intentionally not packaged by this 16 MB-only script.
+The 16 MB target keeps manifest.json/build-info.json/fw. The 8 MB and 4 MB
+targets get target-specific manifests, build-info files and firmware folders.
 """
 from __future__ import annotations
 
@@ -25,15 +25,45 @@ DEFAULT_WEBFLASH = SOURCE_ROOT / "webflash"
 
 PART_SIZE = 32
 PART_MAGIC = b"\xaa\x50"
-WIFI_OFFSET = 0xFD0000
-WIFI_SIZE = 0x4000
 APP0_OFFSET = 0x10000
-APP0_SIZE = 0x640000
 NVS_OFFSET = 0x9000
 NVS_SIZE = 0x5000
 OTADATA_OFFSET = 0xE000
 OTADATA_SIZE = 0x2000
 BOOTLOADER_LIMIT = 0x8000
+
+TARGETS = {
+    "16mb": {
+        "flash_size": 16 * 1024 * 1024,
+        "partitions": "partitions.csv",
+        "fw_dir": "fw",
+        "manifest": "manifest.json",
+        "build_info": "build-info.json",
+        "app0_size": 0x640000,
+        "wifi_offset": 0xFD0000,
+        "wifi_size": 0x4000,
+    },
+    "8mb": {
+        "flash_size": 8 * 1024 * 1024,
+        "partitions": "partitions_8mb.csv",
+        "fw_dir": "fw-8mb",
+        "manifest": "manifest-8mb.json",
+        "build_info": "build-info-8mb.json",
+        "app0_size": 0x3C0000,
+        "wifi_offset": 0x790000,
+        "wifi_size": 0x4000,
+    },
+    "4mb": {
+        "flash_size": 4 * 1024 * 1024,
+        "partitions": "partitions_4mb.csv",
+        "fw_dir": "fw-4mb",
+        "manifest": "manifest-4mb.json",
+        "build_info": "build-info-4mb.json",
+        "app0_size": 0x1C0000,
+        "wifi_offset": 0x390000,
+        "wifi_size": 0x4000,
+    },
+}
 
 
 class PackageError(RuntimeError):
@@ -139,16 +169,16 @@ def find_part(entries: list[dict], name: str) -> dict:
     return matches[0]
 
 
-def verify_partitions(csv_path: Path, bin_path: Path) -> None:
+def verify_partitions(csv_path: Path, bin_path: Path, target: dict) -> None:
     expected = {
         "nvs": (NVS_OFFSET, NVS_SIZE),
         "otadata": (OTADATA_OFFSET, OTADATA_SIZE),
-        "app0": (APP0_OFFSET, APP0_SIZE),
-        "wifi": (WIFI_OFFSET, WIFI_SIZE),
+        "app0": (APP0_OFFSET, target["app0_size"]),
+        "wifi": (target["wifi_offset"], target["wifi_size"]),
     }
     for label, entries in (
-        ("partitions.csv", parse_partition_csv(csv_path)),
-        ("partitions.bin", parse_partition_binary(bin_path)),
+        (csv_path.name, parse_partition_csv(csv_path)),
+        (bin_path.name, parse_partition_binary(bin_path)),
     ):
         for name, (offset, size) in expected.items():
             part = find_part(entries, name)
@@ -167,8 +197,11 @@ def verify_partitions(csv_path: Path, bin_path: Path) -> None:
                 f"{label}: partition {part['name']!r} overlaps the previous partition",
             )
             require(
-                part["offset"] + part["size"] <= 16 * 1024 * 1024,
-                f"{label}: partition {part['name']!r} exceeds 16 MB flash",
+                part["offset"] + part["size"] <= target["flash_size"],
+                (
+                    f"{label}: partition {part['name']!r} exceeds "
+                    f"{target['flash_size'] // (1024 * 1024)} MB flash"
+                ),
             )
             end = part["offset"] + part["size"]
 
@@ -282,6 +315,7 @@ def copy_part(source: Path, destination: Path) -> bytes:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
+    parser.add_argument("--target", choices=sorted(TARGETS), default="16mb")
     parser.add_argument("--framework-dir", type=Path)
     parser.add_argument("--secrets", type=Path, default=FIRMWARE_DIR / "include" / "secrets.h")
     parser.add_argument("--webflash-dir", type=Path, default=DEFAULT_WEBFLASH)
@@ -289,6 +323,7 @@ def main() -> int:
     args = parser.parse_args()
 
     build_dir = args.build_dir.resolve()
+    target = TARGETS[args.target]
     if not (build_dir / "firmware.bin").exists():
         candidate = build_dir / "esp32s3_headless_public"
         if (candidate / "firmware.bin").exists():
@@ -312,18 +347,44 @@ def main() -> int:
 
     require(version.encode("utf-8") in firmware, "firmware.bin does not contain FW_VERSION")
     require(len(bootloader) <= BOOTLOADER_LIMIT, "bootloader.bin exceeds the 0x8000 limit")
-    require(len(firmware) <= APP0_SIZE, "firmware.bin exceeds the app0 slot size")
+    require(
+        len(firmware) <= target["app0_size"],
+        f"firmware.bin exceeds the {args.target} app0 slot size",
+    )
     require(len(boot_app0_data) == 0x2000, "boot_app0.bin must be 8 KB")
-    verify_partitions(FIRMWARE_DIR / "partitions.csv", build_dir / "partitions.bin")
+    verify_partitions(
+        FIRMWARE_DIR / target["partitions"],
+        build_dir / "partitions.bin",
+        target,
+    )
     check_public_firmware(firmware, args.secrets)
 
     webflash = args.webflash_dir.resolve()
     require(webflash.is_dir(), f"webflash directory not found: {webflash}")
+    fw_dir = target["fw_dir"]
     parts = [
-        ("bootloader", "fw/bootloader.bin", 0x0, build_dir / "bootloader.bin", bootloader),
-        ("partitions", "fw/partitions.bin", 0x8000, build_dir / "partitions.bin", partitions),
-        ("boot_app0", "fw/boot_app0.bin", 0xE000, boot_app0, boot_app0_data),
-        ("firmware", "fw/firmware.bin", 0x10000, build_dir / "firmware.bin", firmware),
+        (
+            "bootloader",
+            f"{fw_dir}/bootloader.bin",
+            0x0,
+            build_dir / "bootloader.bin",
+            bootloader,
+        ),
+        (
+            "partitions",
+            f"{fw_dir}/partitions.bin",
+            0x8000,
+            build_dir / "partitions.bin",
+            partitions,
+        ),
+        ("boot_app0", f"{fw_dir}/boot_app0.bin", 0xE000, boot_app0, boot_app0_data),
+        (
+            "firmware",
+            f"{fw_dir}/firmware.bin",
+            0x10000,
+            build_dir / "firmware.bin",
+            firmware,
+        ),
     ]
     manifest_parts = []
     info_parts = []
@@ -349,23 +410,33 @@ def main() -> int:
     }
     build_info = {
         "name": "SVE Headless Bridge",
+        "target": args.target,
+        "flash_size_bytes": target["flash_size"],
         "firmware_version": version,
         "build_stamp": stamp,
         "chip_family": "ESP32-S3",
         "firmware_size": len(firmware),
         "firmware_sha256": sha256(firmware),
-        "wifi_partition_offset": WIFI_OFFSET,
-        "wifi_partition_size": WIFI_SIZE,
+        "wifi_partition_offset": target["wifi_offset"],
+        "wifi_partition_size": target["wifi_size"],
         "wifi_blob_version": 1,
         "parts": info_parts,
     }
-    write_json(webflash / "manifest.json", manifest)
-    write_json(webflash / "build-info.json", build_info)
+    manifest_path = webflash / target["manifest"]
+    build_info_path = webflash / target["build_info"]
+    write_json(manifest_path, manifest)
+    write_json(build_info_path, build_info)
 
-    print(f"Packaged {version} build {stamp}")
+    print(f"Packaged {version} build {stamp} for {args.target}")
     print(f"Firmware: {len(firmware)} bytes, sha256 {sha256(firmware)}")
-    print(f"Wifi partition: 0x{WIFI_OFFSET:x}, {WIFI_SIZE} bytes")
-    print(f"Output: {webflash}")
+    print(
+        f"Target: {args.target} "
+        f"({target['flash_size'] // (1024 * 1024)} MB, "
+        f"wifi 0x{target['wifi_offset']:x})"
+    )
+    print(f"Manifest: {manifest_path}")
+    print(f"Build info: {build_info_path}")
+    print(f"Firmware parts: {webflash / fw_dir}")
     return 0
 
 

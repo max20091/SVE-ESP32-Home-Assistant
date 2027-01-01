@@ -39,18 +39,20 @@
               <p>
                 Plug the ESP32-S3 into a USB port with a data cable. A charge-only
                 cable will not appear as a serial device. Close any serial monitor that
-                is holding the port.
+                is holding the port. Check the module label (for example N16R8, N8R2
+                or N4R2) so you can choose the matching flash size next.
               </p>
             </div>
           </li>
           <li>
             <span class="step-number" aria-hidden="true">2</span>
             <div>
-              <h2>Choose Wi-Fi</h2>
+              <h2>Choose flash size and Wi-Fi</h2>
               <p>
-                Enter a 2.4 GHz network in the setup panel, or choose <strong>Keep
-                existing Wi-Fi</strong> when updating a board that already has its
-                network stored.
+                Select the module’s flash size in the setup panel, then enter a
+                2.4 GHz network or choose <strong>Keep existing Wi-Fi</strong> when
+                updating a board that already has its network stored. Flash size is
+                not detected automatically.
               </p>
             </div>
           </li>
@@ -82,19 +84,15 @@
           <dl class="firmware-grid">
             <div><dt>Version</dt><dd id="fw-version">Loading…</dd></div>
             <div><dt>Build</dt><dd id="fw-build">Loading…</dd></div>
+            <div><dt>Chip</dt><dd id="chip-family">Loading…</dd></div>
+            <div><dt>Flash layout</dt><dd id="flash-layout">Loading…</dd></div>
             <div><dt>Application image</dt><dd id="fw-size">Loading…</dd></div>
             <div><dt>Wi-Fi partition</dt><dd id="wifi-offset">Loading…</dd></div>
           </dl>
           <p class="fine">
-            The public image contains no owner secrets, Home Assistant token or admin
-            password. Header admin authentication is disabled unless you rebuild with
-            your own <code>secrets.h</code>.
-          </p>
-          <p class="fine">
-            This page currently flashes the <strong>16 MB</strong> layout
-            (N16R8 or another 16 MB ESP32-S3 module). It does not auto-select the
-            4 MB or 8 MB builds; use the PlatformIO targets in the repository for
-            those boards.
+            Each public image contains no owner secrets, Home Assistant token or
+            admin password. Header admin authentication is disabled unless you
+            rebuild with your own <code>secrets.h</code>.
           </p>
         </section>
       </section>
@@ -102,8 +100,19 @@
       <aside class="panel" aria-labelledby="setup-title">
         <div class="panel-head">
           <p class="eyebrow">Setup</p>
-          <h2 id="setup-title">Wi-Fi and install</h2>
-          <p>Choose what the board should use after it reboots.</p>
+          <h2 id="setup-title">Target, Wi-Fi and install</h2>
+          <p>Choose the module flash size and what the board should use after it reboots.</p>
+        </div>
+
+        <div class="target-block">
+          <label class="field-label" for="target">
+            Module flash size <span class="label-hint">not auto-detected</span>
+          </label>
+          <select id="target" name="target" class="input"></select>
+          <p class="fine">
+            Check the label on the ESP32-S3 module (for example N16R8, N8R2 or N4R2)
+            and choose the matching layout. The wrong layout will need a USB reflash.
+          </p>
         </div>
 
         <fieldset class="mode-group">

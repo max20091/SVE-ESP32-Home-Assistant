@@ -1,21 +1,22 @@
 // Page controller for the SVE Headless Bridge USB flasher.
 //
-// The page prepares the Wi-Fi blob locally and intercepts the two manifest
-// resources that ESP Web Tools fetches: manifest.json gains one part at the
-// dedicated wifi partition when credentials are supplied, and that part is
-// served from memory. No credentials leave the browser.
+// The page prepares the Wi-Fi blob locally and intercepts the selected target's
+// manifest resource: manifest.json gains one part at the target-specific wifi
+// partition when credentials are supplied, and that part is served from memory.
+// No credentials leave the browser.
 
 import { WIFI_BLOB_SIZE, buildWifiBlob, validateWifi } from "./wifi_blob.mjs";
 import { WIFI_PART_PATH, addWifiPart } from "./manifest_utils.mjs";
+import { DEFAULT_TARGET_ID, TARGETS, findTarget } from "./targets.mjs";
 
 const ESP_WEB_TOOLS_VERSION = "10.5.2";
 const ESP_WEB_TOOLS_URL =
   `https://cdn.jsdelivr.net/npm/esp-web-tools@${ESP_WEB_TOOLS_VERSION}/dist/web/install-button.js`;
 
 const pageBase = new URL("./", document.baseURI);
-const manifestUrl = new URL("manifest.json", pageBase);
 const wifiUrl = new URL(WIFI_PART_PATH, pageBase);
 const nativeFetch = window.fetch.bind(window);
+const initialTarget = findTarget(DEFAULT_TARGET_ID);
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -27,19 +28,27 @@ const el = {
   error: $("wifi-error"),
   notice: $("notice"),
   installButton: $("install-btn"),
+  installer: $("installer"),
+  target: $("target"),
   fwVersion: $("fw-version"),
   fwBuild: $("fw-build"),
+  chipFamily: $("chip-family"),
   fwSize: $("fw-size"),
   wifiOffset: $("wifi-offset"),
+  flashLayout: $("flash-layout"),
 };
 
 const state = {
+  target: initialTarget,
+  manifestUrl: new URL(initialTarget.manifest, pageBase),
+  requestId: 0,
   infoReady: false,
   cdnReady: false,
   buildInfo: null,
   manifest: null,
   currentBlob: null,
   installBlob: null,
+  targetNotice: "",
 };
 
 const ERROR_TEXT = {
@@ -63,11 +72,11 @@ function requestUrl(input) {
   return new URL(String(input), document.baseURI);
 }
 
-// ESP Web Tools uses global fetch for the manifest and every part. Serving the
-// Wi-Fi part from memory keeps the credentials out of any network request.
+// ESP Web Tools uses global fetch for the selected manifest and every part.
+// Serving the Wi-Fi part from memory keeps credentials out of network requests.
 window.fetch = async (input, init) => {
   const url = requestUrl(input);
-  if (sameFile(url, manifestUrl)) {
+  if (sameFile(url, state.manifestUrl)) {
     const response = await nativeFetch(input, init);
     if (!response.ok) return response;
     let manifest;
@@ -152,13 +161,20 @@ function syncForm() {
   el.installButton.textContent = state.cdnReady ? "Install firmware" : "Loading installer…";
 }
 
-function validateBuild(manifest, info) {
+function validateBuild(manifest, info, target) {
+  if (info.target !== target.id) {
+    throw new Error("build-info target mismatch");
+  }
+  if (info.flash_size_bytes !== target.flashBytes) {
+    throw new Error("build-info flash size mismatch");
+  }
+  if (info.wifi_partition_offset !== target.wifiOffset) {
+    throw new Error("Wi-Fi partition offset mismatch");
+  }
   if (info.wifi_blob_version !== 1) {
     throw new Error("unsupported Wi-Fi configuration format");
   }
   if (
-    !Number.isInteger(info.wifi_partition_offset) ||
-    info.wifi_partition_offset <= 0 ||
     !Number.isInteger(info.wifi_partition_size) ||
     info.wifi_partition_size < WIFI_BLOB_SIZE
   ) {
@@ -170,26 +186,83 @@ function validateBuild(manifest, info) {
   if (!build || !Array.isArray(build.parts) || build.parts.length === 0) {
     throw new Error("no ESP32-S3 build in manifest");
   }
+  for (const part of build.parts) {
+    if (typeof part.path !== "string" || !part.path.startsWith(target.fwDir)) {
+      throw new Error("manifest part is outside the selected target");
+    }
+  }
 }
 
-async function loadBuildInfo() {
-  const request = (name) =>
-    nativeFetch(new URL(name, pageBase), { cache: "no-store" }).then((response) => {
-      if (!response.ok) throw new Error(`${name} returned ${response.status}`);
-      return response.json();
-    });
-  const [manifest, info] = await Promise.all([
-    request("manifest.json"),
-    request("build-info.json"),
-  ]);
-  validateBuild(manifest, info);
-  state.manifest = manifest;
-  state.buildInfo = info;
-  state.infoReady = true;
-  el.fwVersion.textContent = info.firmware_version;
-  el.fwBuild.textContent = info.build_stamp;
-  el.fwSize.textContent = formatBytes(info.firmware_size);
-  el.wifiOffset.textContent = `0x${info.wifi_partition_offset.toString(16).toUpperCase()}`;
+function populateTargets() {
+  for (const target of TARGETS) {
+    const option = document.createElement("option");
+    option.value = target.id;
+    option.textContent = `${target.label} — ${target.board}`;
+    el.target.append(option);
+  }
+  el.target.value = DEFAULT_TARGET_ID;
+}
+
+function targetJson(name) {
+  return nativeFetch(new URL(name, pageBase), { cache: "no-store" }).then((response) => {
+    if (!response.ok) throw new Error(`${name} returned ${response.status}`);
+    return response.json();
+  });
+}
+
+async function loadTarget(target) {
+  const requestId = ++state.requestId;
+  if (state.targetNotice && el.notice.textContent === state.targetNotice) {
+    setNotice("");
+  }
+  state.targetNotice = "";
+  state.target = target;
+  state.manifestUrl = new URL(target.manifest, pageBase);
+  state.infoReady = false;
+  state.buildInfo = null;
+  state.manifest = null;
+  state.currentBlob = null;
+  state.installBlob = null;
+  el.installer.manifest = target.manifest;
+  el.installer.setAttribute("manifest", target.manifest);
+  el.fwVersion.textContent = "Loading…";
+  el.fwBuild.textContent = "Loading…";
+  el.chipFamily.textContent = "Loading…";
+  el.fwSize.textContent = "Loading…";
+  el.wifiOffset.textContent = "Loading…";
+  el.flashLayout.textContent = target.label;
+  syncForm();
+
+  try {
+    const [manifest, info] = await Promise.all([
+      targetJson(target.manifest),
+      targetJson(target.buildInfo),
+    ]);
+    if (requestId !== state.requestId) return;
+    validateBuild(manifest, info, target);
+    state.manifest = manifest;
+    state.buildInfo = info;
+    state.infoReady = true;
+    el.fwVersion.textContent = info.firmware_version;
+    el.fwBuild.textContent = info.build_stamp;
+    el.chipFamily.textContent = info.chip_family;
+    el.fwSize.textContent = formatBytes(info.firmware_size);
+    el.wifiOffset.textContent = `0x${info.wifi_partition_offset.toString(16).toUpperCase()}`;
+    el.flashLayout.textContent = target.label;
+  } catch {
+    if (requestId !== state.requestId) return;
+    state.infoReady = false;
+    state.buildInfo = null;
+    state.targetNotice =
+      `Could not load the ${target.label} firmware package. Check the connection and reload.`;
+    setNotice(state.targetNotice, "error");
+    el.fwVersion.textContent = "Unavailable";
+    el.fwBuild.textContent = "Unavailable";
+    el.chipFamily.textContent = "Unavailable";
+    el.fwSize.textContent = "Unavailable";
+    el.wifiOffset.textContent = "Unavailable";
+  }
+  syncForm();
 }
 
 el.ssid.addEventListener("input", syncForm);
@@ -197,6 +270,9 @@ el.pass.addEventListener("input", syncForm);
 for (const radio of document.querySelectorAll('input[name="wifi-mode"]')) {
   radio.addEventListener("change", syncForm);
 }
+el.target.addEventListener("change", () => {
+  void loadTarget(findTarget(el.target.value));
+});
 el.showPass.addEventListener("click", () => {
   const visible = el.pass.type === "text";
   el.pass.type = visible ? "password" : "text";
@@ -211,15 +287,8 @@ el.installButton.addEventListener("click", () => {
 }, true);
 
 async function main() {
-  try {
-    await loadBuildInfo();
-  } catch {
-    setNotice(
-      "Could not load the firmware package. Serve this folder over HTTPS or localhost.",
-      "error",
-    );
-  }
-  syncForm();
+  populateTargets();
+  await loadTarget(findTarget(el.target.value));
 
   if (!window.isSecureContext) {
     setNotice(

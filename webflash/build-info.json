@@ -1,5 +1,7 @@
 {
   "name": "SVE Headless Bridge",
+  "target": "16mb",
+  "flash_size_bytes": 16777216,
   "firmware_version": "sve-s3 0.9",
   "build_stamp": "2027-01-01 21:29:49",
   "chip_family": "ESP32-S3",
