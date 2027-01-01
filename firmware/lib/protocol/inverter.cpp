@@ -81,6 +81,26 @@ bool sum_abs_phases(const View& v, uint16_t first_reg, uint16_t stride_words, fl
   return true;
 }
 
+bool read_phases_u16(const View& v, const uint16_t regs[3], float div, float out[3]) {
+  bool ok = true;
+  for (uint8_t i = 0; i < kGridPowerPhases; ++i) {
+    uint16_t raw;
+    if (!v.u16(regs[i], &raw)) { ok = false; continue; }
+    out[i] = (float)raw / div;
+  }
+  return ok;
+}
+
+bool read_phases_s32(const View& v, const uint16_t regs[3], float div, float out[3]) {
+  bool ok = true;
+  for (uint8_t i = 0; i < kGridPowerPhases; ++i) {
+    int32_t raw;
+    if (!v.s32(regs[i], &raw)) { ok = false; continue; }
+    out[i] = (float)raw / div;
+  }
+  return ok;
+}
+
 }  // namespace
 
 bool decode_base_info(const uint8_t* data, size_t nbytes, Telemetry& tel, Identity* id) {
@@ -124,6 +144,7 @@ bool decode_mppt(const uint8_t* data, size_t nbytes, Telemetry& tel) {
   uint16_t vu;
   int16_t is;
   uint32_t pu;
+  int32_t ps;
 
   if (v.u16(kRegPv1Base, &vu)) {
     tel.set(TF_PV_VOLTAGE, tel.pvVoltage, (float)vu / kVoltDiv);
@@ -170,9 +191,33 @@ bool decode_mppt(const uint8_t* data, size_t nbytes, Telemetry& tel) {
     tel.set(TF_INVERTER_TEMP, tel.inverterTempC, (float)is);
     any = true;
   }
-  if (v.u16(kRegWorkMode, &vu)) {
-    tel.workMode = vu <= 0xFF ? (uint8_t)vu : 0xFF;
-    tel.validMask |= TF_WORK_MODE;
+  if (v.s16(kRegPowerFactor, &is)) {
+    tel.powerFactor = (float)is / 1000.0f;
+    tel.validMask |= TF_POWER_FACTOR;
+    any = true;
+  }
+  if (v.s32(kRegReactivePower, &ps)) {
+    tel.reactivePower = (float)ps / kPowerDiv;
+    tel.validMask |= TF_REACTIVE_POWER;
+    any = true;
+  }
+  if (v.u32(kRegPeakPower, &pu)) {
+    tel.peakPowerToday = (float)pu / kPowerDiv;
+    tel.validMask |= TF_PEAK_POWER;
+    any = true;
+  }
+  if (v.u32(kRegCurrentAlarm, &pu)) {
+    tel.currentAlarm = pu;
+    any = true;
+  }
+  if (v.u16(kRegNewCurrentAlarm, &vu)) {
+    tel.newCurrentAlarm = vu;
+    any = true;
+  }
+  if (v.has(kRegCurrentAlarm, 2) && v.has(kRegNewCurrentAlarm)) {
+    tel.validMask |= TF_CURRENT_ALARM;
+  }
+  if (v.u16(kRegHybStatus, &vu)) {
     // WORK_MODE / HybStatus bit 13 is the grid state:
     // 0 = WORKING, 1 = NONE.  Do not infer it from grid voltage/power.
     tel.gridConnected = (vu & (1u << 13)) == 0;
@@ -202,8 +247,19 @@ bool decode_flow(const uint8_t* data, size_t nbytes, Telemetry& tel) {
     tel.set(TF_LOAD_POWER, tel.loadPower, p);
     any = true;
   }
-  if (sum_abs_phases(v, kRegBackupPower, 6, &p)) {
-    tel.set(TF_BACKUP_POWER, tel.backupPower, p);
+  // Backup/EPS powers are not evenly spaced: phases start at +0, +6 and +11.
+  const uint16_t backup_power_addr[3] = {kRegBackupPower, (uint16_t)(kRegBackupPower + 6),
+                                         (uint16_t)(kRegBackupPower + 11)};
+  int64_t backup_sum = 0;
+  bool backup_power_ok = true;
+  for (uint8_t i = 0; i < kGridPowerPhases; ++i) {
+    int32_t raw;
+    if (!v.s32(backup_power_addr[i], &raw)) { backup_power_ok = false; continue; }
+    tel.backupPhasePower[i] = (float)raw / kPowerDiv;
+    backup_sum += raw < 0 ? -(int64_t)raw : (int64_t)raw;
+  }
+  if (backup_power_ok) {
+    tel.set(TF_BACKUP_POWER, tel.backupPower, (float)backup_sum / kPowerDiv);
     any = true;
   }
   if (sum_abs_phases(v, kRegGenPower, 5, &p)) {
@@ -261,6 +317,76 @@ bool decode_flow(const uint8_t* data, size_t nbytes, Telemetry& tel) {
     tel.validMask |= TF_GRID_ENERGY;
     any = true;
   }
+
+  // Per-phase load/grid/inverter powers and grid phase voltage/current.
+  const uint16_t grid_power_addr[3] = {kRegGridPower, (uint16_t)(kRegGridPower + 2),
+                                       (uint16_t)(kRegGridPower + 4)};
+  const uint16_t load_power_addr[3] = {kRegNormalLoadPower, (uint16_t)(kRegNormalLoadPower + 2),
+                                       (uint16_t)(kRegNormalLoadPower + 4)};
+  const uint16_t inverter_power_addr[3] = {kRegInverterPower, (uint16_t)(kRegInverterPower + 2),
+                                           (uint16_t)(kRegInverterPower + 4)};
+  const uint16_t grid_current_addr[3] = {kRegGridCurrent, (uint16_t)(kRegGridCurrent + 2),
+                                         (uint16_t)(kRegGridCurrent + 4)};
+  bool phases_ok = read_phases_s32(v, grid_power_addr, kPowerDiv, tel.gridPhasePower);
+  phases_ok = read_phases_s32(v, load_power_addr, kPowerDiv, tel.loadPhasePower) && phases_ok;
+  phases_ok = read_phases_s32(v, inverter_power_addr, kPowerDiv, tel.inverterPhasePower) && phases_ok;
+  phases_ok = read_phases_s32(v, grid_current_addr, kCurrDiv, tel.gridPhaseCurrent) && phases_ok;
+  phases_ok = phases_ok && v.has(kRegGridVoltage);
+  bool grid_l2_ok = v.u16((uint16_t)(kRegGridVoltage + 1), &u16);
+  if (grid_l2_ok) {
+    tel.gridVoltageL2 = (float)u16 / kVoltDiv;
+    any = true;
+  }
+  bool grid_l3_ok = v.u16((uint16_t)(kRegGridVoltage + 2), &u16);
+  if (grid_l3_ok) {
+    tel.gridVoltageL3 = (float)u16 / kVoltDiv;
+    any = true;
+  }
+  if (phases_ok && grid_l2_ok && grid_l3_ok) tel.validMask |= TF_AC_PHASES;
+
+  // Generator detail (voltages, currents, powers, frequency and energy).
+  const uint16_t gen_voltage_addr[3] = {kRegGenVoltage, (uint16_t)(kRegGenVoltage + 5),
+                                        (uint16_t)(kRegGenVoltage + 10)};
+  const uint16_t gen_current_addr[3] = {kRegGenCurrent, (uint16_t)(kRegGenCurrent + 5),
+                                        (uint16_t)(kRegGenCurrent + 10)};
+  const uint16_t gen_power_addr[3] = {kRegGenPower, (uint16_t)(kRegGenPower + 5),
+                                      (uint16_t)(kRegGenPower + 10)};
+  bool gen_ok = read_phases_u16(v, gen_voltage_addr, kVoltDiv, tel.genPhaseVoltage);
+  gen_ok = read_phases_s32(v, gen_current_addr, kCurrDiv, tel.genPhaseCurrent) && gen_ok;
+  gen_ok = read_phases_s32(v, gen_power_addr, kPowerDiv, tel.genPhasePower) && gen_ok;
+  bool gen_freq_ok = v.u16(kRegGenFrequency, &u16);
+  if (gen_freq_ok) tel.genFrequency = (float)u16 / kFreqDiv;
+  bool gen_today_ok = v.u32(kRegGenTodayEnergy, &u32);
+  if (gen_today_ok) tel.genEnergyTodayKwh = (float)u32 / kEnergyDiv;
+  bool gen_total_ok = v.u32(kRegGenTotalEnergy, &u32);
+  if (gen_total_ok) tel.genEnergyTotalKwh = (float)u32 / kEnergyDiv;
+  if (gen_ok && gen_freq_ok && gen_today_ok && gen_total_ok) {
+    tel.validMask |= TF_GENERATOR_DETAIL;
+  }
+  any = any || gen_ok || gen_freq_ok || gen_today_ok || gen_total_ok;
+
+  // Backup/EPS detail. Voltage/current offsets mirror the backup powers.
+  const uint16_t backup_voltage_addr[3] = {kRegBackupVoltage, (uint16_t)(kRegBackupVoltage + 6),
+                                          (uint16_t)(kRegBackupVoltage + 11)};
+  const uint16_t backup_current_addr[3] = {kRegBackupCurrent, (uint16_t)(kRegBackupCurrent + 6),
+                                          (uint16_t)(kRegBackupCurrent + 11)};
+  bool backup_ok = read_phases_u16(v, backup_voltage_addr, kVoltDiv, tel.backupPhaseVoltage);
+  backup_ok = read_phases_s32(v, backup_current_addr, kCurrDiv, tel.backupPhaseCurrent) && backup_ok;
+  if (v.s32(kRegBackupLoadApparent, &ps)) {
+    tel.backupApparentPower = (float)ps / kPowerDiv;
+  } else {
+    backup_ok = false;
+  }
+  bool backup_freq_ok = v.u16(kRegBackupFrequency, &u16);
+  if (backup_freq_ok) tel.backupFrequency = (float)u16 / kFreqDiv;
+  bool backup_today_ok = v.u32(kRegBackupTodayEnergy, &u32);
+  if (backup_today_ok) tel.backupTodayKwh = (float)u32 / kEnergyDiv;
+  bool backup_total_ok = v.u32(kRegBackupTotalEnergy, &u32);
+  if (backup_total_ok) tel.backupTotalKwh = (float)u32 / kEnergyDiv;
+  if (backup_power_ok && backup_ok && backup_freq_ok && backup_today_ok && backup_total_ok) {
+    tel.validMask |= TF_BACKUP_DETAIL;
+  }
+  any = any || backup_power_ok || backup_ok || backup_freq_ok || backup_today_ok || backup_total_ok;
   return any;
 }
 
@@ -307,12 +433,98 @@ bool decode_soc(const uint8_t* data, size_t nbytes, Telemetry& tel) {
     tel.validMask |= TF_BATT_ENERGY;
     any = true;
   }
+  if (v.u32(kRegBatteryChargeTotal, &u32)) {
+    tel.battChargeTotalKwh = (float)u32 / kEnergyDiv;
+    any = true;
+  }
+  if (v.u32(kRegBatteryDischargeTotal, &u32)) {
+    tel.battDischargeTotalKwh = (float)u32 / kEnergyDiv;
+    any = true;
+  }
+  if (v.has(kRegBatteryChargeTotal, 2) && v.has(kRegBatteryDischargeTotal, 2)) {
+    tel.validMask |= TF_BATT_TOTAL_ENERGY;
+  }
   if (v.s16(kRegBatteryTemperature, &s16)) {
     // BATTERY_TEMPTER at 0x201B is a raw signed degrees-C value.
     tel.set(TF_BATT_TEMP, tel.battTempC, (float)s16);
     any = true;
   }
+  // BMS1 status and charge/discharge limits (SolarTouch 6.17.9).
+  bool bms_ok = true;
+  if (v.u16(kRegBmsStatus, &u16)) { tel.bmsStatus = u16; } else { bms_ok = false; }
+  if (v.u16(kRegBmsWarning, &u16)) { tel.bmsWarning = u16; } else { bms_ok = false; }
+  if (v.u16(kRegBmsProtect, &u16)) { tel.bmsProtect = u16; } else { bms_ok = false; }
+  if (v.u16(kRegBmsChargeVoltage, &u16)) { tel.bmsChargeLimitVoltage = (float)u16 / kVoltDiv; } else { bms_ok = false; }
+  if (v.u16(kRegBmsDischargeVoltage, &u16)) { tel.bmsDischargeLimitVoltage = (float)u16 / kVoltDiv; } else { bms_ok = false; }
+  if (v.u32(kRegBmsChargeCurrent, &u32)) { tel.bmsChargeLimitCurrent = (float)u32 / kCurrDiv; } else { bms_ok = false; }
+  if (v.u32(kRegBmsDischargeCurrent, &u32)) { tel.bmsDischargeLimitCurrent = (float)u32 / kCurrDiv; } else { bms_ok = false; }
+  if (bms_ok) {
+    tel.validMask |= TF_BMS;
+    any = true;
+  }
+  bool err_ok = true;
+  if (v.u16(kRegBatteryErrorCode, &u16)) { tel.batteryErrorCode = u16; } else { err_ok = false; }
+  if (v.u16(kRegBmsError, &u16)) { tel.bmsErrorBits = u16; } else { err_ok = false; }
+  if (err_ok) {
+    tel.validMask |= TF_BMS_ERROR;
+    any = true;
+  }
   return any;
+}
+
+bool decode_ac_output(const uint8_t* data, size_t nbytes, Telemetry& tel) {
+  // Three phases, 5 words each: u16 V/10, s16 I/100, s32 P/10, u16 Hz/100.
+  if (!data || nbytes < 30 || (nbytes & 1u)) return false;
+  const View v{data, nbytes, kAddrAcOutput};
+  bool any = false;
+  for (uint8_t i = 0; i < 3; ++i) {
+    const uint16_t base = (uint16_t)(kAddrAcOutput + i * 5u);
+    uint16_t vu, fu;
+    int16_t is;
+    int32_t ps;
+    if (v.u16(base, &vu)) { tel.acOutputVoltage[i] = (float)vu / kVoltDiv; any = true; }
+    if (v.s16(base + 1, &is)) { tel.acOutputCurrent[i] = (float)is / kCurrDiv; any = true; }
+    if (v.s32(base + 2, &ps)) { tel.acOutputPower[i] = (float)ps / kPowerDiv; any = true; }
+    if (v.u16(base + 4, &fu)) {
+      if (i == 0) tel.acOutputFrequency = (float)fu / kFreqDiv;
+      any = true;
+    }
+  }
+  if (any) tel.validMask |= TF_AC_OUTPUT;
+  return any;
+}
+
+bool decode_hybrid(const uint8_t* data, size_t nbytes, Telemetry& tel) {
+  // 0x2100..0x2161: work mode 0x2100, self-use percentages 0x2160/0x2161.
+  if (!data || nbytes < 2 || (nbytes & 1u)) return false;
+  const View v{data, nbytes, kAddrHybrid};
+  bool any = false;
+  uint16_t u16;
+  if (v.u16(kRegHybridWorkMode, &u16)) {
+    // The app maps the 0xFFFF sentinel to 0; other values above the enum
+    // range are reported as unknown (0xFF).
+    tel.workMode = (u16 == 0xFFFF) ? 0 : (u16 > 0xFF ? 0xFF : (uint8_t)u16);
+    tel.validMask |= TF_WORK_MODE;
+    any = true;
+  }
+  bool self_ok = true;
+  if (v.u16(kRegSelfConsumption, &u16)) { tel.selfConsumptionPercent = (float)u16; } else { self_ok = false; }
+  if (v.u16(kRegSelfSufficiency, &u16)) { tel.selfSufficiencyPercent = (float)u16; } else { self_ok = false; }
+  if (self_ok) {
+    tel.validMask |= TF_SELF_USE;
+    any = true;
+  }
+  return any;
+}
+
+bool decode_battery_count(const uint8_t* data, size_t nbytes, Telemetry& tel) {
+  if (!data || nbytes < 2 || (nbytes & 1u)) return false;
+  const View v{data, nbytes, kAddrBatteryCount};
+  uint16_t u16;
+  if (!v.u16(kRegBatteryCount, &u16)) return false;
+  tel.batteryCount = u16;
+  tel.validMask |= TF_BATTERY_COUNT;
+  return true;
 }
 
 bool decode_block(uint16_t start, const uint8_t* data, size_t nbytes, Telemetry& tel,
@@ -327,9 +539,14 @@ bool decode_block(uint16_t start, const uint8_t* data, size_t nbytes, Telemetry&
       return decode_flow(data, nbytes, tel);
     case kAddrSoc:
       return decode_soc(data, nbytes, tel);
+    case kAddrAcOutput:
+      return decode_ac_output(data, nbytes, tel);
+    case kAddrHybrid:
+      return decode_hybrid(data, nbytes, tel);
+    case kAddrBatteryCount:
+      return decode_battery_count(data, nbytes, tel);
     default:
-      // 0x1080 (PV5..PV15) has no Telemetry slot; 0x2100 is optional and its
-      // battery-Ah scale was not verified.  Unknown blocks are not guessed.
+      // 0x1080 (PV5..PV15) has no Telemetry slot.  Unknown blocks are not guessed.
       return false;
   }
 }

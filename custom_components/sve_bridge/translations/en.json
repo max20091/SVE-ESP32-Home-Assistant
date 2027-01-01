@@ -157,6 +157,210 @@
       },
       "inverter_errors": {
         "name": "Inverter errors"
+      },
+      "power_factor": {
+        "name": "Power factor"
+      },
+      "reactive_power": {
+        "name": "Reactive power"
+      },
+      "peak_power_today": {
+        "name": "Peak power today"
+      },
+      "load_power_l1": {
+        "name": "Load power L1"
+      },
+      "grid_power_l1": {
+        "name": "Grid power L1"
+      },
+      "inverter_power_l1": {
+        "name": "Inverter power L1"
+      },
+      "load_power_l2": {
+        "name": "Load power L2"
+      },
+      "grid_power_l2": {
+        "name": "Grid power L2"
+      },
+      "inverter_power_l2": {
+        "name": "Inverter power L2"
+      },
+      "load_power_l3": {
+        "name": "Load power L3"
+      },
+      "grid_power_l3": {
+        "name": "Grid power L3"
+      },
+      "inverter_power_l3": {
+        "name": "Inverter power L3"
+      },
+      "grid_voltage_l2": {
+        "name": "Grid voltage L2"
+      },
+      "grid_voltage_l3": {
+        "name": "Grid voltage L3"
+      },
+      "grid_current_l1": {
+        "name": "Grid current L1"
+      },
+      "grid_current_l2": {
+        "name": "Grid current L2"
+      },
+      "grid_current_l3": {
+        "name": "Grid current L3"
+      },
+      "ac_voltage_l1": {
+        "name": "AC output voltage L1"
+      },
+      "ac_current_l1": {
+        "name": "AC output current L1"
+      },
+      "ac_power_l1": {
+        "name": "AC output power L1"
+      },
+      "ac_voltage_l2": {
+        "name": "AC output voltage L2"
+      },
+      "ac_current_l2": {
+        "name": "AC output current L2"
+      },
+      "ac_power_l2": {
+        "name": "AC output power L2"
+      },
+      "ac_voltage_l3": {
+        "name": "AC output voltage L3"
+      },
+      "ac_current_l3": {
+        "name": "AC output current L3"
+      },
+      "ac_power_l3": {
+        "name": "AC output power L3"
+      },
+      "ac_frequency": {
+        "name": "AC output frequency"
+      },
+      "gen_voltage_l1": {
+        "name": "Generator voltage L1"
+      },
+      "gen_current_l1": {
+        "name": "Generator current L1"
+      },
+      "gen_power_l1": {
+        "name": "Generator power L1"
+      },
+      "gen_voltage_l2": {
+        "name": "Generator voltage L2"
+      },
+      "gen_current_l2": {
+        "name": "Generator current L2"
+      },
+      "gen_power_l2": {
+        "name": "Generator power L2"
+      },
+      "gen_voltage_l3": {
+        "name": "Generator voltage L3"
+      },
+      "gen_current_l3": {
+        "name": "Generator current L3"
+      },
+      "gen_power_l3": {
+        "name": "Generator power L3"
+      },
+      "gen_frequency": {
+        "name": "Generator frequency"
+      },
+      "gen_energy_today": {
+        "name": "Generator energy today"
+      },
+      "gen_energy_total": {
+        "name": "Generator energy total"
+      },
+      "backup_voltage_l1": {
+        "name": "Backup voltage L1"
+      },
+      "backup_current_l1": {
+        "name": "Backup current L1"
+      },
+      "backup_power_l1": {
+        "name": "Backup power L1"
+      },
+      "backup_voltage_l2": {
+        "name": "Backup voltage L2"
+      },
+      "backup_current_l2": {
+        "name": "Backup current L2"
+      },
+      "backup_power_l2": {
+        "name": "Backup power L2"
+      },
+      "backup_voltage_l3": {
+        "name": "Backup voltage L3"
+      },
+      "backup_current_l3": {
+        "name": "Backup current L3"
+      },
+      "backup_power_l3": {
+        "name": "Backup power L3"
+      },
+      "backup_apparent_power": {
+        "name": "Backup apparent power"
+      },
+      "backup_frequency": {
+        "name": "Backup frequency"
+      },
+      "backup_energy_today": {
+        "name": "Backup energy today"
+      },
+      "backup_energy_total": {
+        "name": "Backup energy total"
+      },
+      "battery_count": {
+        "name": "Battery count"
+      },
+      "battery_charge_total": {
+        "name": "Battery charge total"
+      },
+      "battery_discharge_total": {
+        "name": "Battery discharge total"
+      },
+      "bms_charge_limit_voltage": {
+        "name": "BMS charge limit voltage"
+      },
+      "bms_charge_limit_current": {
+        "name": "BMS charge limit current"
+      },
+      "bms_discharge_limit_voltage": {
+        "name": "BMS discharge limit voltage"
+      },
+      "bms_discharge_limit_current": {
+        "name": "BMS discharge limit current"
+      },
+      "bms_status": {
+        "name": "BMS status"
+      },
+      "bms_warning": {
+        "name": "BMS warning"
+      },
+      "bms_protect": {
+        "name": "BMS protect"
+      },
+      "self_consumption": {
+        "name": "Self-consumption"
+      },
+      "self_sufficiency": {
+        "name": "Self-sufficiency"
+      },
+      "current_alarm": {
+        "name": "Current alarm"
+      },
+      "new_current_alarm": {
+        "name": "New current alarm"
+      },
+      "battery_error_code": {
+        "name": "Battery error code"
+      },
+      "bms_error_bits": {
+        "name": "BMS error bits"
       }
     },
     "binary_sensor": {

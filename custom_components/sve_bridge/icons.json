@@ -18,6 +18,39 @@
       },
       "work_mode": {
         "default": "mdi:swap-horizontal"
+      },
+      "power_factor": {
+        "default": "mdi:sine-wave"
+      },
+      "battery_count": {
+        "default": "mdi:battery-plus-outline"
+      },
+      "bms_status": {
+        "default": "mdi:state-machine"
+      },
+      "bms_warning": {
+        "default": "mdi:alert-outline"
+      },
+      "bms_protect": {
+        "default": "mdi:shield-alert-outline"
+      },
+      "self_consumption": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "self_sufficiency": {
+        "default": "mdi:home-battery-outline"
+      },
+      "current_alarm": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "new_current_alarm": {
+        "default": "mdi:alert-outline"
+      },
+      "battery_error_code": {
+        "default": "mdi:battery-alert-outline"
+      },
+      "bms_error_bits": {
+        "default": "mdi:alert-octagon-outline"
       }
     }
   }

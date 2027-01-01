@@ -38,10 +38,19 @@ struct InvBlock {
 };
 const InvBlock kInvCycle[] = {
     {0x1010, 104},  // PV1/PV2 + total solar power
-    {0x1300, 125},  // grid / load / energy
+    {0x1300, 126},  // grid / load / energy (0x137C generator total needs the 126th word)
     {0x2000, 55},   // battery SOC block
+    {0x1001, 15},   // AC output phase V/I/P/F
 };
 constexpr uint8_t kInvCycleLen = sizeof(kInvCycle) / sizeof(kInvCycle[0]);
+// Slower blocks are read before the data cycle every kInvSlowEveryCycles
+// cycles (0x2100 work mode/self-use; 0x209A battery count).
+const InvBlock kInvSlow[] = {
+    {0x2100, 98},
+    {0x209A, 1},
+};
+constexpr uint8_t kInvSlowLen = sizeof(kInvSlow) / sizeof(kInvSlow[0]);
+constexpr uint8_t kInvSlowEveryCycles = 10;
 constexpr uint16_t kInvIdStart = 0x1A00;
 constexpr uint16_t kInvIdWords = 48;
 constexpr uint8_t kInvIdEveryCycles = 60;
@@ -73,6 +82,7 @@ volatile bool g_inv_ready = false;
 uint8_t g_inv_next = 0;      // next entry in kInvCycle
 uint8_t g_inv_cycle = 0;     // completed data cycles since last identity read
 bool g_inv_want_id = true;   // read 0x1A00 before the next data cycle
+uint8_t g_inv_slow_next = 0xFF;  // next entry in kInvSlow; 0xFF = none due
 
 // ---- one-shot inverter command mailbox ----
 // The web task may ask the BLE task to read a settings block or write one
@@ -214,6 +224,7 @@ bool bind(Link& L, NimBLEAddress addr) {
   g_inv_next = 0;
   g_inv_cycle = 0;
   g_inv_want_id = true;
+  g_inv_slow_next = 0xFF;
   if (g_inv_burst) L.burst_until = millis() + INVERTER_BURST_MS;
   snprintf(g_st.inv_name, sizeof g_st.inv_name, "%s", addr.toString().c_str());
   g_st.inv_connected = true;
@@ -305,34 +316,55 @@ uint32_t inv_block_timeout_ms(uint16_t words) {
 
 // Advance the block/cycle scheduler. On an identity failure, retry it after
 // one data cycle instead of waiting the full kInvIdEveryCycles interval.
-void inv_advance(bool was_id, bool ok) {
+void inv_advance(bool was_id, bool ok, bool was_slow) {
   if (was_id) {
     g_inv_next = 0;
     g_inv_want_id = false;
-    if (!ok) g_inv_cycle = kInvIdEveryCycles - 1;
-  } else if (++g_inv_next >= kInvCycleLen) {
+    if (!ok) {
+      g_inv_cycle = kInvIdEveryCycles - 1;
+      g_inv_slow_next = 0xFF;
+    } else if (g_inv_cycle % kInvSlowEveryCycles == 0) {
+      g_inv_slow_next = 0;
+    }
+    return;
+  }
+  if (was_slow) {
+    if (!ok) {
+      if (++g_inv_slow_next >= kInvSlowLen) g_inv_slow_next = 0xFF;
+    } else {
+      if (++g_inv_slow_next >= kInvSlowLen) g_inv_slow_next = 0xFF;
+    }
+    return;
+  }
+  if (++g_inv_next >= kInvCycleLen) {
     g_inv_next = 0;
     if (++g_inv_cycle >= kInvIdEveryCycles) {
       g_inv_cycle = 0;
       g_inv_want_id = true;
+    } else if (g_inv_cycle % kInvSlowEveryCycles == 0) {
+      g_inv_slow_next = 0;
     }
   }
 }
 
 bool poll_inverter() {
   const bool was_id = g_inv_want_id;
+  const bool was_slow = !was_id && g_inv_slow_next != 0xFF;
   uint16_t start, words;
   if (was_id) {
     start = kInvIdStart;
     words = kInvIdWords;
+  } else if (was_slow) {
+    start = kInvSlow[g_inv_slow_next].start;
+    words = kInvSlow[g_inv_slow_next].words;
   } else {
     start = kInvCycle[g_inv_next].start;
     words = kInvCycle[g_inv_next].words;
   }
-  const bool cycle_end = !was_id && (g_inv_next + 1 >= kInvCycleLen);
+  const bool cycle_end = !was_id && !was_slow && (g_inv_next + 1 >= kInvCycleLen);
   auto failed = [&]() -> bool {
     ++g_st.inv_errors;
-    inv_advance(was_id, false);
+    inv_advance(was_id, false, was_slow);
     g_inv.next_poll = millis() + (cycle_end ? INVERTER_POLL_MS : kInvBlockGapMs);
     return false;
   };
@@ -366,7 +398,7 @@ bool poll_inverter() {
   g_st.inv_last_ms = millis();
   g_inv_last_ms = millis();
   g_st.inv_poll_ms = millis() - req_t0;
-  inv_advance(was_id, true);
+  inv_advance(was_id, true, was_slow);
   g_inv.next_poll = millis() + (cycle_end ? INVERTER_POLL_MS : kInvBlockGapMs);
   return true;
 }

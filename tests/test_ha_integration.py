@@ -20,10 +20,17 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from custom_components.sve_bridge.const import (
     CONF_BRIDGE_ID,
     DOMAIN,
+    TF_AC_OUTPUT,
+    TF_AC_PHASES,
     TF_BATT_SOC,
     TF_BATT_SOH,
+    TF_BATTERY_COUNT,
+    TF_BMS,
     TF_INVERTER_TEMP,
+    TF_POWER_FACTOR,
     TF_PV_TOTAL_POWER,
+    TF_SELF_USE,
+    TF_WORK_MODE,
 )
 from custom_components.sve_bridge.exceptions import (
     CannotConnect,
@@ -508,6 +515,53 @@ async def test_disconnected_inverter_marks_entities_unavailable(
     assert hass.states.get("sensor.sve_pv_total_power").state == "unavailable"
     assert hass.states.get("binary_sensor.sve_grid_connected").state == "unavailable"
     assert hass.states.get("binary_sensor.sve_inverter_connected").state == "off"
+
+
+async def test_new_solar_touch_sensors_decode_api_fields(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """New SolarTouch fields are exposed with the right keys, units and masks."""
+    state = {
+        **STATE,
+        "inverter": {
+            **STATE["inverter"],
+            "valid_mask": (
+                TF_PV_TOTAL_POWER
+                | TF_WORK_MODE
+                | TF_POWER_FACTOR
+                | TF_AC_PHASES
+                | TF_AC_OUTPUT
+                | TF_BATTERY_COUNT
+                | TF_BMS
+                | TF_SELF_USE
+            ),
+            "work_mode": 0,
+            "power_factor": 0.999,
+            "load_power_l1": 786,
+            "ac_voltage_l1": 235.4,
+            "ac_frequency": 50.08,
+            "battery_count": 1,
+            "self_consumption": 0,
+            "self_sufficiency": 99,
+        },
+    }
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.sve_work_mode").state == "0"
+    assert hass.states.get("sensor.sve_power_factor").state == "0.999"
+    assert hass.states.get("sensor.sve_load_power_l1").state == "786"
+    assert hass.states.get("sensor.sve_ac_output_voltage_l1").state == "235.4"
+    assert hass.states.get("sensor.sve_ac_output_frequency").state == "50.08"
+    assert hass.states.get("sensor.sve_battery_count").state == "1"
+    assert hass.states.get("sensor.sve_self_sufficiency").state == "99"
+    registry = er.async_get(hass)
+    bms_status = registry.async_get("sensor.sve_bms_status")
+    assert bms_status is not None
+    assert bms_status.disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
 
 async def test_missing_binary_value_becomes_unknown(

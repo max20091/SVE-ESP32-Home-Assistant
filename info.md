@@ -9,11 +9,12 @@ access token is required.
 
 ## Features
 
-- 31 telemetry sensors: PV1/PV2/total, grid, load, backup/smart/generator power,
+ - 93 telemetry sensors: PV1/PV2/total, grid, load, backup/smart/generator power,
   battery SOC/voltage/current/power/temperature from the inverter, inverter
-  temperature, work mode and energy counters.
-- 4 diagnostic sensors (disabled by default): firmware, build, inverter frames
-  and inverter errors.
+  temperature, work mode, energy counters, per-phase AC/grid/generator/backup
+  values, power factor, reactive/peak power, BMS limits and battery totals.
+ - 11 diagnostic sensors (disabled by default): firmware, build, inverter frames,
+  inverter errors, BMS status/warning/protect, alarms and error codes.
 - 2 connectivity binary sensors: inverter and grid.
 - UI config flow with automatic validation and duplicate protection.
 - mDNS/zeroconf discovery with a confirmation step.

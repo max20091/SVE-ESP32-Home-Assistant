@@ -68,15 +68,23 @@ int main() {
     CHECK(nearf(tel.energyTotalKwh, 12345.0f, 0.02f), "PV lifetime energy 12345 kWh");
     CHECK(nearf(tel.energyTodayKwh, 4.567f, 0.001f), "PV today energy 4567 Wh = 4.567 kWh");
     CHECK(nearf(tel.inverterTempC, 51.0f, 0.01f), "inverter temperature 51 C");
-    CHECK(tel.workMode == 3, "work mode 0x104A = 3");
+    CHECK(tel.workMode == 0xFF && (tel.validMask & TF_WORK_MODE) == 0,
+          "work mode is not derived from 0x104A");
+    CHECK(nearf(tel.powerFactor, 0.999f, 0.001f), "power factor 0.999");
+    CHECK(nearf(tel.reactivePower, -12.0f), "reactive power -12.0 var");
+    CHECK(nearf(tel.peakPowerToday, 1234.5f, 0.02f), "peak power today 1234.5 W");
+    CHECK(tel.currentAlarm == 1 && tel.newCurrentAlarm == 2,
+          "current alarm and new current alarm bitfields decode");
     CHECK(tel.gridConnected, "grid connected from 0x104A bit 13 clear");
     CHECK((tel.validMask & (TF_PV_VOLTAGE | TF_PV_CURRENT | TF_PV_POWER | TF_PV2_VOLTAGE |
-                            TF_PV2_CURRENT | TF_PV2_POWER | TF_PV_TOTAL_POWER | TF_WORK_MODE |
+                            TF_PV2_CURRENT | TF_PV2_POWER | TF_PV_TOTAL_POWER |
                             TF_ENERGY_TOTAL | TF_ENERGY_TODAY | TF_INVERTER_TEMP |
-                            TF_GRID_CONNECTED)) ==
+                            TF_GRID_CONNECTED | TF_POWER_FACTOR | TF_REACTIVE_POWER |
+                            TF_PEAK_POWER | TF_CURRENT_ALARM)) ==
               (TF_PV_VOLTAGE | TF_PV_CURRENT | TF_PV_POWER | TF_PV2_VOLTAGE | TF_PV2_CURRENT |
-               TF_PV2_POWER | TF_PV_TOTAL_POWER | TF_WORK_MODE | TF_ENERGY_TOTAL | TF_ENERGY_TODAY |
-               TF_INVERTER_TEMP | TF_GRID_CONNECTED),
+               TF_PV2_POWER | TF_PV_TOTAL_POWER | TF_ENERGY_TOTAL | TF_ENERGY_TODAY |
+               TF_INVERTER_TEMP | TF_GRID_CONNECTED | TF_POWER_FACTOR | TF_REACTIVE_POWER |
+               TF_PEAK_POWER | TF_CURRENT_ALARM),
           "all PV/work-mode/energy/temperature/grid valid bits set");
     CHECK((tel.validMask & TF_GRID_POWER) == 0 && tel.gridPower == 0.0f,
           "unproven grid power stays unset after MPPT decode");
@@ -171,9 +179,46 @@ int main() {
     CHECK(nearf(tel.gridVoltage, 230.5f), "grid voltage phase A = 230.5 V");
     CHECK(nearf(tel.gridFreq, 50.0f), "grid frequency = 50.00 Hz");
     CHECK(nearf(tel.loadPower, 260.0f), "normal load power = 260.0 W");
-    CHECK(nearf(tel.backupPower, 120.0f), "backup load power = 120.0 W");
+    CHECK(nearf(tel.backupPower, 125.0f), "backup load power = 125.0 W (L3 at 0x135E)");
     CHECK(nearf(tel.generatorPower, 400.0f), "generator power = 400.0 W");
     CHECK(nearf(tel.smartPower, 150.0f), "smart load apparent power = 150.0");
+    CHECK(nearf(tel.loadPhasePower[0], 200.0f) && nearf(tel.loadPhasePower[1], 50.0f) &&
+              nearf(tel.loadPhasePower[2], -10.0f),
+          "load phase powers decode");
+    CHECK(nearf(tel.gridPhasePower[0], 120.0f) && nearf(tel.gridPhasePower[1], -30.0f) &&
+              nearf(tel.gridPhasePower[2], 0.0f),
+          "grid phase powers decode");
+    CHECK(nearf(tel.inverterPhasePower[0], 220.0f) && nearf(tel.inverterPhasePower[1], 40.0f) &&
+              nearf(tel.inverterPhasePower[2], 0.0f),
+          "inverter phase powers decode");
+    CHECK(nearf(tel.gridVoltageL2, 231.0f) && nearf(tel.gridVoltageL3, 229.5f),
+          "grid phase B/C voltages decode");
+    CHECK(nearf(tel.gridPhaseCurrent[0], 1.5f) && nearf(tel.gridPhaseCurrent[1], -0.5f) &&
+              nearf(tel.gridPhaseCurrent[2], 0.0f),
+          "grid phase currents decode");
+    CHECK(nearf(tel.backupPhaseVoltage[0], 231.0f) && nearf(tel.backupPhaseVoltage[1], 231.5f) &&
+              nearf(tel.backupPhaseVoltage[2], 230.0f),
+          "backup phase voltages decode");
+    CHECK(nearf(tel.backupPhaseCurrent[0], 2.5f) && nearf(tel.backupPhaseCurrent[1], 1.0f),
+          "backup phase currents decode");
+    CHECK(nearf(tel.backupPhasePower[0], 100.0f) && nearf(tel.backupPhasePower[1], 20.0f) &&
+              nearf(tel.backupPhasePower[2], 5.0f),
+          "backup phase powers decode");
+    CHECK(nearf(tel.backupApparentPower, 850.0f) && nearf(tel.backupFrequency, 50.0f),
+          "backup apparent power and frequency decode");
+    CHECK(nearf(tel.backupTodayKwh, 12.34f) && nearf(tel.backupTotalKwh, 56.78f),
+          "backup today/total energy decode");
+    CHECK(nearf(tel.genPhaseVoltage[0], 240.0f) && nearf(tel.genPhaseVoltage[1], 241.0f) &&
+              nearf(tel.genPhaseVoltage[2], 239.0f),
+          "generator phase voltages decode");
+    CHECK(nearf(tel.genPhaseCurrent[0], 5.0f) && nearf(tel.genPhaseCurrent[1], 3.0f),
+          "generator phase currents decode");
+    CHECK(nearf(tel.genPhasePower[0], 300.0f) && nearf(tel.genPhasePower[1], 100.0f) &&
+              nearf(tel.genPhasePower[2], 0.0f),
+          "generator phase powers decode");
+    CHECK(nearf(tel.genFrequency, 50.0f) && nearf(tel.genEnergyTodayKwh, 43.21f) &&
+              nearf(tel.genEnergyTotalKwh, 87.65f),
+          "generator frequency and energy decode");
     CHECK(nearf(tel.loadTodayKwh, 12.34f), "normal load today energy = 12.34 kWh");
     CHECK(nearf(tel.loadTotalKwh, 567.89f), "normal load total energy = 567.89 kWh");
     CHECK(nearf(tel.gridImportTotalKwh, 111.11f), "grid total import energy = 111.11 kWh");
@@ -182,14 +227,16 @@ int main() {
     CHECK(nearf(tel.gridExportTodayKwh, 1.23f), "grid today export energy = 1.23 kWh");
     CHECK((tel.validMask & (TF_GRID_POWER | TF_GRID_VOLTAGE | TF_GRID_FREQ | TF_LOAD_POWER |
                             TF_BACKUP_POWER | TF_SMART_POWER | TF_GEN_POWER | TF_LOAD_ENERGY |
-                            TF_GRID_ENERGY)) ==
+                            TF_GRID_ENERGY | TF_AC_PHASES | TF_GENERATOR_DETAIL |
+                            TF_BACKUP_DETAIL)) ==
               (TF_GRID_POWER | TF_GRID_VOLTAGE | TF_GRID_FREQ | TF_LOAD_POWER | TF_BACKUP_POWER |
-               TF_SMART_POWER | TF_GEN_POWER | TF_LOAD_ENERGY | TF_GRID_ENERGY),
+               TF_SMART_POWER | TF_GEN_POWER | TF_LOAD_ENERGY | TF_GRID_ENERGY | TF_AC_PHASES |
+               TF_GENERATOR_DETAIL | TF_BACKUP_DETAIL),
           "all flow valid bits set");
     CHECK((tel.validMask & TF_PV_POWER) == 0, "flow decode does not set PV bits");
 
-    // The BLE task reads 125 words (one short of the app's 126); all fields
-    // decoded here must still be available.
+    // A truncated 125-word read (one short of the app's 126) must still
+    // decode every field that fits before the missing 0x137D word.
     svefix::RegMap m125 = m;
     m125.count = 125;
     Telemetry tel125{};
@@ -199,6 +246,8 @@ int main() {
     CHECK(nearf(tel125.loadTotalKwh, 567.89f), "load total energy works with a 125-word read");
     CHECK(nearf(tel125.gridImportTodayKwh, 3.21f), "grid today energy works with a 125-word read");
     CHECK(nearf(tel125.gridExportTodayKwh, 1.23f), "grid export energy works with a 125-word read");
+    CHECK((tel125.validMask & TF_GENERATOR_DETAIL) == 0,
+          "generator total energy valid bit stays clear without the 126th word");
 
     // A truncated flow block must only fill fields that are actually present.
     svefix::RegMap partial;
@@ -230,10 +279,21 @@ int main() {
     CHECK(nearf(tel.battTempC, 27.0f), "battery temperature 27 C");
     CHECK(nearf(tel.battChargeTodayKwh, 4.5f), "battery charge today 4.50 kWh");
     CHECK(nearf(tel.battDischargeTodayKwh, 3.2f), "battery discharge today 3.20 kWh");
+    CHECK(nearf(tel.battChargeTotalKwh, 47.6f) && nearf(tel.battDischargeTotalKwh, 41.4f),
+          "battery total charge/discharge 47.60/41.40 kWh");
+    CHECK(nearf(tel.bmsChargeLimitVoltage, 56.8f) && nearf(tel.bmsDischargeLimitVoltage, 44.0f),
+          "BMS charge/discharge limit voltages decode");
+    CHECK(nearf(tel.bmsChargeLimitCurrent, 200.0f) && nearf(tel.bmsDischargeLimitCurrent, 150.0f),
+          "BMS charge/discharge limit currents decode");
+    CHECK(tel.bmsStatus == 192 && tel.bmsWarning == 1 && tel.bmsProtect == 2,
+          "BMS status/warning/protect decode");
+    CHECK(tel.batteryErrorCode == 7 && tel.bmsErrorBits == 9,
+          "battery error code and BMS error bits decode");
     CHECK((tel.validMask & (TF_BATT_SOC | TF_BATT_SOH | TF_BATT_VOLTAGE | TF_BATT_CURRENT |
-                            TF_BATT_POWER | TF_BATT_TEMP | TF_BATT_ENERGY)) ==
+                            TF_BATT_POWER | TF_BATT_TEMP | TF_BATT_ENERGY | TF_BATT_TOTAL_ENERGY |
+                            TF_BMS | TF_BMS_ERROR)) ==
               (TF_BATT_SOC | TF_BATT_SOH | TF_BATT_VOLTAGE | TF_BATT_CURRENT | TF_BATT_POWER |
-               TF_BATT_TEMP | TF_BATT_ENERGY),
+               TF_BATT_TEMP | TF_BATT_ENERGY | TF_BATT_TOTAL_ENERGY | TF_BMS | TF_BMS_ERROR),
           "all battery valid bits set");
     CHECK((tel.validMask & TF_PV_POWER) == 0, "SOC decode does not set PV bits");
 
@@ -244,6 +304,47 @@ int main() {
           "SOC block with out-of-range SOH still decodes");
     CHECK((rejected.validMask & TF_BATT_SOH) == 0,
           "out-of-range SOH leaves its valid bit clear");
+  }
+
+  // ---- rejection paths ---------------------------------------------------
+  // ---- 0x1001 AC output, 0x2100 hybrid and 0x209A battery count ----------
+  {
+    svefix::RegMap ac = svefix::make_ac_output_block();
+    Telemetry tel{};
+    CHECK(decode_regmap(ac, 0x1001, tel), "AC output block decodes");
+    CHECK(nearf(tel.acOutputVoltage[0], 235.4f) && nearf(tel.acOutputCurrent[0], 3.34f) &&
+              nearf(tel.acOutputPower[0], 788.0f, 0.02f),
+          "AC output L1 235.4 V / 3.34 A / 788.0 W");
+    CHECK(nearf(tel.acOutputVoltage[1], 236.1f) && nearf(tel.acOutputVoltage[2], 234.8f),
+          "AC output L2/L3 voltages decode");
+    CHECK(nearf(tel.acOutputFrequency, 50.08f, 0.001f), "AC output frequency 50.08 Hz");
+    CHECK((tel.validMask & TF_AC_OUTPUT) != 0, "TF_AC_OUTPUT set");
+
+    svefix::RegMap hyb = svefix::make_hybrid_block();
+    Telemetry ht{};
+    CHECK(decode_regmap(hyb, 0x2100, ht), "hybrid 0x2100 block decodes");
+    CHECK(ht.workMode == 0 && (ht.validMask & TF_WORK_MODE) != 0,
+          "work mode from 0x2100 = 0 (Self-used)");
+    CHECK(nearf(ht.selfConsumptionPercent, 5.0f) && nearf(ht.selfSufficiencyPercent, 99.0f),
+          "self-consumption 5 % and self-sufficiency 99 %");
+    CHECK((ht.validMask & TF_SELF_USE) != 0, "TF_SELF_USE set");
+
+    svefix::RegMap sentinel = svefix::make_hybrid_block();
+    sentinel.set(0x2100, 0xFFFF);
+    Telemetry st{};
+    CHECK(decode_regmap(sentinel, 0x2100, st) && st.workMode == 0,
+          "0x2100 0xFFFF sentinel maps to work mode 0");
+    svefix::RegMap high = svefix::make_hybrid_block();
+    high.set(0x2100, 0x1234);
+    Telemetry hi{};
+    CHECK(decode_regmap(high, 0x2100, hi) && hi.workMode == 0xFF,
+          "out-of-range work mode maps to 0xFF");
+
+    svefix::RegMap bc = svefix::make_battery_count_block();
+    Telemetry bt{};
+    CHECK(decode_regmap(bc, 0x209A, bt), "battery count block decodes");
+    CHECK(bt.batteryCount == 1 && (bt.validMask & TF_BATTERY_COUNT) != 0,
+          "battery count = 1 with TF_BATTERY_COUNT");
   }
 
   // ---- rejection paths ---------------------------------------------------
@@ -260,6 +361,9 @@ int main() {
     CHECK(!inverter::decode_mppt(r.data, 6, tel), "6-byte payload (PV1 V+I only) rejected");
     CHECK(!inverter::decode_flow(r.data, 0, tel), "empty flow payload rejected");
     CHECK(!inverter::decode_soc(r.data, 1, tel), "1-byte SOC payload rejected");
+    CHECK(!inverter::decode_ac_output(r.data, 28, tel), "short AC output payload rejected");
+    CHECK(!inverter::decode_hybrid(r.data, 0, tel), "empty hybrid payload rejected");
+    CHECK(!inverter::decode_battery_count(r.data, 1, tel), "1-byte battery count rejected");
 
     uint8_t shortframe[512];
     memcpy(shortframe, frame, len);

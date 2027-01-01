@@ -91,9 +91,9 @@ void build() {
   mppt.set(0x104A, 3);
   mppt.replay(g_demo);
 
-  // ---- SVE grid / load / backup / smart / gen: 0x1300 x 125 -------------
+  // ---- SVE grid / load / backup / smart / gen: 0x1300 x 126 -------------
   SynthBlock flow;
-  flow.init(inverter::kAddrGridLoad, 125);
+  flow.init(inverter::kAddrGridLoad, 126);
   flow.setS32(0x1300, 1200);   // +120.0 W
   flow.setS32(0x1302, -300);   // -30.0 W
   flow.setS32(0x1304, 0);
