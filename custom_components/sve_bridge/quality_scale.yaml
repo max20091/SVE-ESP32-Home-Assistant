@@ -1,0 +1,88 @@
+# Integration quality scale readiness for the custom SVE Bridge integration.
+# Home Assistant still classifies custom integrations as Custom; this file records
+# how the implementation satisfies the Bronze through Platinum requirements.
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: This integration registers no service actions; it only provides read-only entities.
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: The integration has no external Python requirements; it only uses Home Assistant helpers and aiohttp from the core runtime.
+  docs-actions:
+    status: exempt
+    comment: The integration provides no service actions to document.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions to document.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers to document.
+  entity-event-setup:
+    status: exempt
+    comment: Entities follow the coordinator and do not subscribe to events.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration registers no service actions and only has read-only sensor and binary sensor platforms.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: The integration has no options flow; the only connection parameters are the host and port in the config entry, documented under installation parameters and changed with the reconfigure flow.
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The bridge uses a local HTTP API without authentication.
+  test-coverage: done
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery: done
+  discovery-update-info: done
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Each config entry manages one static ESP32 bridge device tied to the config entry lifecycle.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: exempt
+    comment: There are no user-actionable repair conditions; connection and payload errors are retried by the coordinator and reflected in entity availability.
+  stale-devices:
+    status: exempt
+    comment: Each config entry manages one static ESP32 bridge device; removing the entry removes the device through the standard device registry cleanup.
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: The integration has no external dependencies; all I/O uses Home Assistant's shared aiohttp client session asynchronously.
+  inject-websession: done
+  strict-typing: done

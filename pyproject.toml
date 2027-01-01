@@ -1,0 +1,20 @@
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["custom_components/sve_bridge"]
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["custom_components.sve_bridge"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]

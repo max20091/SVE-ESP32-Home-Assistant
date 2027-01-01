@@ -12,12 +12,20 @@ access token is required.
 - 31 telemetry sensors: PV1/PV2/total, grid, load, backup/smart/generator power,
   battery SOC/voltage/current/power/temperature from the inverter, inverter
   temperature, work mode and energy counters.
-- 4 diagnostic sensors: firmware, build, inverter frames and inverter errors.
+- 4 diagnostic sensors (disabled by default): firmware, build, inverter frames
+  and inverter errors.
 - 2 connectivity binary sensors: inverter and grid.
 - UI config flow with automatic validation and duplicate protection.
+- mDNS/zeroconf discovery with a confirmation step.
 - Reconfigure flow when the bridge's LAN address changes.
 - Availability follows the inverter connection state and each field's
   `valid_mask`.
+- Translated entity names, exceptions and icons, plus downloadable diagnostics
+  that redact the bridge identity.
+- Built for the Home Assistant Integration Quality Scale up through Platinum
+  (see `custom_components/sve_bridge/quality_scale.yaml`). It remains a custom
+  integration, so Home Assistant classifies it as **Custom**, not an official
+  scaled tier.
 - Read-only telemetry. Inverter setting writes remain on the bridge's own
   installer page; the integration links to it from the device page.
 - The board's local page can switch the inverter BLE link on or off without a
@@ -25,7 +33,7 @@ access token is required.
 
 ## Requirements
 
-- Home Assistant 2026.9.0 or newer.
+- Home Assistant 2026.10.0 or newer.
 - The headless ESP32-S3 firmware from the same repository.
 - The board and Home Assistant on the same LAN.
 
@@ -35,7 +43,7 @@ access token is required.
    custom repository of type **Integration**.
 2. Install **SVE Bridge** and restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration** and choose
-   **SVE Bridge**.
+   **SVE Bridge**. A bridge discovered through mDNS can be confirmed instead.
 4. Enter the bridge host (default `sve-s3.local`) and port (default `80`).
 
 See the repository README for firmware prerequisites, the entity list, and

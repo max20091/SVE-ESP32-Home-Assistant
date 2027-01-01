@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
     CONF_BRIDGE_ID,
@@ -49,14 +50,17 @@ async def _fetch_json(hass: HomeAssistant, url: str) -> Any:
         async with asyncio.timeout(REQUEST_TIMEOUT):
             response = await session.get(url)
             if response.status != 200:
-                raise InvalidResponse(f"HTTP {response.status} from {url}")
+                raise InvalidResponse(
+                    "http_error",
+                    {"status": str(response.status), "url": url},
+                )
             return await response.json(content_type=None)
     except InvalidResponse:
         raise
     except (aiohttp.ClientError, TimeoutError) as err:
-        raise CannotConnect(str(err)) from err
+        raise CannotConnect("cannot_connect", {"error": str(err)}) from err
     except ValueError as err:
-        raise InvalidResponse(f"invalid JSON from {url}") from err
+        raise InvalidResponse("invalid_json", {"url": url}) from err
 
 
 async def _validate_connection(hass: HomeAssistant, host: str, port: int) -> str:
@@ -64,7 +68,7 @@ async def _validate_connection(hass: HomeAssistant, host: str, port: int) -> str
     base = base_url(host, port)
     info = await _fetch_json(hass, f"{base}/api/info")
     if not isinstance(info, dict) or info.get("service") != "sve-s3-api":
-        raise InvalidResponse("the endpoint is not an SVE headless bridge")
+        raise InvalidResponse("invalid_service", {"url": f"{base}/api/info"})
 
     state = await _fetch_json(hass, f"{base}/api/state")
     if (
@@ -72,7 +76,7 @@ async def _validate_connection(hass: HomeAssistant, host: str, port: int) -> str
         or not isinstance(state.get("inverter"), dict)
         or not isinstance(state.get("battery"), dict)
     ):
-        raise InvalidResponse("the bridge state payload is missing telemetry")
+        raise InvalidResponse("invalid_state")
 
     # Prefer the inverter serial: current firmware exposes it in every normal
     # state payload, and keeping the same identity across firmware versions
@@ -81,7 +85,7 @@ async def _validate_connection(hass: HomeAssistant, host: str, port: int) -> str
     if bridge_id is None:
         bridge_id = normalize_bridge_id(info.get("mac"))
     if bridge_id is None:
-        raise MissingIdentity("bridge reported neither an inverter serial nor a MAC")
+        raise MissingIdentity("missing_identity")
     return bridge_id
 
 
@@ -90,6 +94,63 @@ class SveBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        """Initialize the config flow."""
+        super().__init__()
+        self._discovered: dict[str, Any] = {}
+
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a bridge discovered through mDNS."""
+        try:
+            host, port = normalize_target(
+                discovery_info.host, discovery_info.port or DEFAULT_PORT
+            )
+            bridge_id = await _validate_connection(self.hass, host, port)
+        except InvalidHost:
+            return self.async_abort(reason="invalid_host")
+        except CannotConnect:
+            return self.async_abort(reason="cannot_connect")
+        except InvalidResponse:
+            return self.async_abort(reason="invalid_response")
+        except MissingIdentity:
+            return self.async_abort(reason="missing_identity")
+        except Exception:
+            _LOGGER.exception("Unexpected error discovering the SVE bridge")
+            return self.async_abort(reason="unknown")
+
+        await self.async_set_unique_id(bridge_id)
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: host, CONF_PORT: port}
+        )
+        self._discovered = {
+            CONF_HOST: host,
+            CONF_PORT: port,
+            CONF_BRIDGE_ID: bridge_id,
+        }
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm adding a discovered bridge."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=f"SVE Bridge ({self._discovered[CONF_HOST]})",
+                data=self._discovered,
+            )
+
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders={
+                CONF_HOST: str(self._discovered[CONF_HOST]),
+                CONF_PORT: str(self._discovered[CONF_PORT]),
+                CONF_BRIDGE_ID: str(self._discovered[CONF_BRIDGE_ID]),
+            },
+        )
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -97,10 +158,7 @@ class SveBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             host_input = str(user_input.get(CONF_HOST, DEFAULT_HOST))
-            try:
-                port_input = int(user_input.get(CONF_PORT, DEFAULT_PORT))
-            except (TypeError, ValueError):
-                port_input = DEFAULT_PORT
+            port_input = int(user_input.get(CONF_PORT, DEFAULT_PORT))
 
             try:
                 host, port = normalize_target(host_input, port_input)
@@ -154,10 +212,7 @@ class SveBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             host_input = str(user_input.get(CONF_HOST, entry.data[CONF_HOST]))
-            try:
-                port_input = int(user_input.get(CONF_PORT, entry.data[CONF_PORT]))
-            except (TypeError, ValueError):
-                port_input = int(entry.data[CONF_PORT])
+            port_input = int(user_input.get(CONF_PORT, entry.data[CONF_PORT]))
 
             try:
                 host, port = normalize_target(host_input, port_input)

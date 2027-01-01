@@ -1,13 +1,21 @@
-"""Home Assistant config flow and setup tests for SVE Bridge."""
+"""Home Assistant config flow, discovery and setup tests for SVE Bridge."""
 from __future__ import annotations
 
+from ipaddress import IPv4Address
+from typing import Any
 from unittest.mock import patch
 
+import aiohttp
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from homeassistant import config_entries
+from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.sve_bridge.const import (
     CONF_BRIDGE_ID,
@@ -16,12 +24,21 @@ from custom_components.sve_bridge.const import (
     TF_INVERTER_TEMP,
     TF_PV_TOTAL_POWER,
 )
+from custom_components.sve_bridge.exceptions import (
+    CannotConnect,
+    InvalidHost,
+    InvalidResponse,
+    MissingIdentity,
+)
 
 SERIAL = "SERIAL123"
+MAC = "aa:bb:cc:dd:ee:ff"
 BASE = "http://sve-s3.local:80"
-STATE = {
+INFO = {"service": "sve-s3-api", "headless": True, "ui": True}
+STATE: dict[str, Any] = {
     "fw": "sve-s3 0.9",
     "build": "2027-01-01 18:47:10",
+    "model": "SVE-TEST-MODEL",
     "serial": SERIAL,
     "inverter_connected": True,
     "inverter": {
@@ -37,19 +54,36 @@ STATE = {
     "inv_frames": 10,
     "inv_errors": 0,
 }
-INFO = {"service": "sve-s3-api", "headless": True, "ui": True}
 
 
-def _entry() -> MockConfigEntry:
+def _entry(
+    bridge_id: str = SERIAL,
+    host: str = "sve-s3.local",
+    port: int = 80,
+) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
-        title="SVE Bridge (sve-s3.local)",
-        unique_id=SERIAL,
+        title=f"SVE Bridge ({host})",
+        unique_id=bridge_id,
         data={
-            "host": "sve-s3.local",
-            "port": 80,
-            CONF_BRIDGE_ID: SERIAL,
+            CONF_HOST: host,
+            CONF_PORT: port,
+            CONF_BRIDGE_ID: bridge_id,
         },
+    )
+
+
+def _zeroconf(
+    host: str = "192.0.2.10", port: int | None = 80
+) -> ZeroconfServiceInfo:
+    return ZeroconfServiceInfo(
+        ip_address=IPv4Address(host),
+        ip_addresses=[IPv4Address(host)],
+        port=port,
+        hostname="sve-s3.local.",
+        type="_http._tcp.local.",
+        name="sve-s3._http._tcp.local.",
+        properties={},
     )
 
 
@@ -77,14 +111,13 @@ async def test_config_flow_creates_entry(
         "port": 80,
         CONF_BRIDGE_ID: SERIAL,
     }
+    assert result["result"].unique_id == SERIAL
 
 
 async def test_config_flow_rejects_unreachable_bridge(
     hass: HomeAssistant, aioclient_mock, enable_custom_integrations
 ) -> None:
     """A refused connection is shown as an error, not a traceback."""
-    import aiohttp
-
     aioclient_mock.get(f"{BASE}/api/info", exc=aiohttp.ClientError("refused"))
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -94,6 +127,110 @@ async def test_config_flow_rejects_unreachable_bridge(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_config_flow_rejects_timeout(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A timed-out probe is shown as a connection error."""
+    aioclient_mock.get(f"{BASE}/api/info", exc=TimeoutError())
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "sve-s3.local", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+@pytest.mark.parametrize(
+    ("name", "mocks"),
+    [
+        ("http_error", {"status": 500}),
+        ("invalid_json", {"text": "not json"}),
+    ],
+)
+async def test_config_flow_rejects_bad_http_response(
+    hass: HomeAssistant,
+    aioclient_mock,
+    enable_custom_integrations,
+    name: str,
+    mocks: dict[str, Any],
+) -> None:
+    """HTTP failures and invalid JSON are reported as invalid responses."""
+    aioclient_mock.get(f"{BASE}/api/info", **mocks)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "sve-s3.local", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_response"}
+
+
+async def test_config_flow_rejects_wrong_service(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A device that is not the SVE bridge is rejected."""
+    aioclient_mock.get(f"{BASE}/api/info", json={"service": "other"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "sve-s3.local", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_response"}
+
+
+async def test_config_flow_rejects_invalid_state(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A state payload without inverter and battery objects is rejected."""
+    aioclient_mock.get(f"{BASE}/api/info", json=INFO)
+    aioclient_mock.get(f"{BASE}/api/state", json={"unexpected": True})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "sve-s3.local", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_response"}
+
+
+async def test_config_flow_rejects_invalid_host(
+    hass: HomeAssistant, enable_custom_integrations
+) -> None:
+    """An address with whitespace is shown as an invalid host."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "bad host", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_host"}
+
+
+async def test_config_flow_reports_unexpected_error(
+    hass: HomeAssistant, enable_custom_integrations
+) -> None:
+    """An unexpected exception is converted to a translated form error."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    with patch(
+        "custom_components.sve_bridge.config_flow._validate_connection",
+        side_effect=RuntimeError("boom"),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "sve-s3.local", "port": 80}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
 
 
 async def test_config_flow_requires_identity(
@@ -153,10 +290,137 @@ async def test_config_flow_uses_mac_when_serial_missing(
     assert result["data"][CONF_BRIDGE_ID] == "aa:bb:cc:dd:ee:ff"
 
 
+async def test_discovery_creates_entry(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A discovered bridge is confirmed and then created."""
+    discovered_base = "http://192.0.2.10:8080"
+    aioclient_mock.get(f"{discovered_base}/api/info", json=INFO)
+    aioclient_mock.get(f"{discovered_base}/api/state", json=STATE)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_ZEROCONF},
+        data=_zeroconf("192.0.2.10", 8080),
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["description_placeholders"] == {
+        CONF_HOST: "192.0.2.10",
+        CONF_PORT: "8080",
+        CONF_BRIDGE_ID: SERIAL,
+    }
+
+    with patch("custom_components.sve_bridge.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "SVE Bridge (192.0.2.10)"
+    assert result["data"] == {
+        CONF_HOST: "192.0.2.10",
+        CONF_PORT: 8080,
+        CONF_BRIDGE_ID: SERIAL,
+    }
+
+
+async def test_discovery_defaults_to_port_80(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A zeroconf record without a port uses the firmware default."""
+    discovered_base = "http://192.0.2.11:80"
+    aioclient_mock.get(f"{discovered_base}/api/info", json=INFO)
+    aioclient_mock.get(f"{discovered_base}/api/state", json=STATE)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_ZEROCONF},
+        data=_zeroconf("192.0.2.11", None),
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    with patch("custom_components.sve_bridge.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_PORT] == 80
+
+
+async def test_discovery_updates_existing_entry(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A known bridge at a new address updates the existing entry."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    discovered_base = "http://192.0.2.20:8080"
+    aioclient_mock.get(f"{discovered_base}/api/info", json=INFO)
+    aioclient_mock.get(f"{discovered_base}/api/state", json=STATE)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_ZEROCONF},
+        data=_zeroconf("192.0.2.20", 8080),
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "192.0.2.20"
+    assert entry.data[CONF_PORT] == 8080
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+@pytest.mark.parametrize(
+    ("target", "exception", "reason"),
+    [
+        (
+            "custom_components.sve_bridge.config_flow.normalize_target",
+            InvalidHost("host_empty"),
+            "invalid_host",
+        ),
+        (
+            "custom_components.sve_bridge.config_flow._validate_connection",
+            CannotConnect("cannot_connect"),
+            "cannot_connect",
+        ),
+        (
+            "custom_components.sve_bridge.config_flow._validate_connection",
+            InvalidResponse("invalid_state"),
+            "invalid_response",
+        ),
+        (
+            "custom_components.sve_bridge.config_flow._validate_connection",
+            MissingIdentity("missing_identity"),
+            "missing_identity",
+        ),
+        (
+            "custom_components.sve_bridge.config_flow._validate_connection",
+            RuntimeError("boom"),
+            "unknown",
+        ),
+    ],
+)
+async def test_discovery_aborts_on_validation_error(
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    target: str,
+    exception: Exception,
+    reason: str,
+) -> None:
+    """Discovery failures abort with a translated reason."""
+    with patch(target, side_effect=exception):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_ZEROCONF},
+            data=_zeroconf(),
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == reason
+
+
 async def test_setup_entry_creates_entities(
     hass: HomeAssistant, aioclient_mock, enable_custom_integrations
 ) -> None:
-    """Setup polls state and creates sensors/binary sensors with stable IDs."""
+    """Setup polls state and creates translated entities with stable IDs."""
     aioclient_mock.get(f"{BASE}/api/state", json=STATE)
     entry = _entry()
     entry.add_to_hass(hass)
@@ -168,13 +432,13 @@ async def test_setup_entry_creates_entities(
     pv = hass.states.get("sensor.sve_pv_total_power")
     assert pv is not None and pv.state == "1234"
     assert pv.attributes.get("unit_of_measurement") == "W"
+    assert pv.name == "SVE PV total power"
     soc = hass.states.get("sensor.sve_battery_soc")
     assert soc is not None and soc.state == "67"
     temp = hass.states.get("sensor.sve_inverter_temperature")
     assert temp is not None and temp.state == "41.5"
-    assert hass.states.get("sensor.sve_firmware").state == "sve-s3 0.9"
 
-    # A present telemetry value whose validity bit is clear is unavailable.
+    # The present telemetry value whose validity bit is clear is unavailable.
     unavailable = hass.states.get("sensor.sve_pv1_voltage")
     assert unavailable is not None and unavailable.state == "unavailable"
 
@@ -186,9 +450,98 @@ async def test_setup_entry_creates_entities(
         "sensor", DOMAIN, f"{SERIAL}_pv_total_power"
     )
     assert entity_id == "sensor.sve_pv_total_power"
+    for key in ("firmware", "build", "inverter_frames", "inverter_errors"):
+        diag_entry = registry.async_get(f"sensor.sve_{key}")
+        assert diag_entry is not None
+        assert diag_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert hass.states.get(f"sensor.sve_{key}") is None
+
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, SERIAL), entry.entry_id
+    )
+    assert device is not None
+    assert device.manufacturer == "SVE / Senergytec"
+    assert device.model == "SVE-TEST-MODEL"
+    assert device.sw_version == "sve-s3 0.9"
+    assert device.serial_number == SERIAL
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_mac_identity_creates_mac_connection(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A MAC-based identity is stored as the device's MAC connection."""
+    aioclient_mock.get(f"{BASE}/api/state", json=STATE)
+    entry = _entry(MAC)
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, MAC), entry.entry_id
+    )
+    assert device is not None
+    assert (dr.CONNECTION_NETWORK_MAC, MAC) in device.connections
+    assert device.serial_number is None
+
+
+async def test_disconnected_inverter_marks_entities_unavailable(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Inverter-dependent entities are unavailable while the link is down."""
+    state = {**STATE, "inverter_connected": False}
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.sve_pv_total_power").state == "unavailable"
+    assert hass.states.get("binary_sensor.sve_grid_connected").state == "unavailable"
+    assert hass.states.get("binary_sensor.sve_inverter_connected").state == "off"
+
+
+async def test_missing_binary_value_becomes_unknown(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A non-boolean bridge field yields an unknown binary state."""
+    state = {
+        **STATE,
+        "inverter": {**STATE["inverter"], "grid_connected": None},
+    }
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.sve_grid_connected").state == "unknown"
+
+
+async def test_entities_unavailable_after_update_failure(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Entities become unavailable and recover with coordinator health."""
+    aioclient_mock.get(f"{BASE}/api/state", json=STATE)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = entry.runtime_data
+    with patch.object(
+        coordinator, "_async_update_data", side_effect=UpdateFailed("boom")
+    ):
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+    assert hass.states.get("sensor.sve_pv_total_power").state == "unavailable"
+    assert hass.states.get("binary_sensor.sve_inverter_connected").state == "unavailable"
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.sve_pv_total_power").state == "1234"
 
 
 async def test_reconfigure_updates_address(
@@ -223,6 +576,113 @@ async def test_reconfigure_updates_address(
     assert entry.data["host"] == "192.0.2.10"
     assert entry.data["port"] == 8080
     assert entry.data[CONF_BRIDGE_ID] == SERIAL
+
+
+async def test_reconfigure_rejects_invalid_host(
+    hass: HomeAssistant, enable_custom_integrations
+) -> None:
+    """An invalid address is shown on the reconfigure form."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "bad host", "port": 80}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_host"}
+
+
+@pytest.mark.parametrize(
+    ("exception", "error"),
+    [
+        (CannotConnect("cannot_connect"), "cannot_connect"),
+        (InvalidResponse("invalid_state"), "invalid_response"),
+        (MissingIdentity("missing_identity"), "missing_identity"),
+        (RuntimeError("boom"), "unknown"),
+    ],
+)
+async def test_reconfigure_reports_validation_errors(
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    exception: Exception,
+    error: str,
+) -> None:
+    """Reconfigure surfaces validation errors without changing the entry."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    with patch(
+        "custom_components.sve_bridge.config_flow._validate_connection",
+        side_effect=exception,
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "192.0.2.10", "port": 8080}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+    assert entry.data[CONF_HOST] == "sve-s3.local"
+
+
+async def test_reconfigure_aborts_on_identity_mismatch(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A different device at the new address is not accepted."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    new_base = "http://192.0.2.30:8080"
+    aioclient_mock.get(f"{new_base}/api/info", json=INFO)
+    aioclient_mock.get(
+        f"{new_base}/api/state", json={**STATE, "serial": "OTHER"}
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "192.0.2.30", "port": 8080}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "unique_id_mismatch"
+    assert entry.data[CONF_HOST] == "sve-s3.local"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"status": 500},
+        {"text": "not json"},
+        {"exc": aiohttp.ClientError("refused")},
+    ],
+)
+async def test_setup_retries_on_transport_or_payload_error(
+    hass: HomeAssistant,
+    aioclient_mock,
+    enable_custom_integrations,
+    response: dict[str, Any],
+) -> None:
+    """Coordinator transport and JSON errors lead to setup retry."""
+    aioclient_mock.get(f"{BASE}/api/state", **response)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.SETUP_RETRY
 
 
 async def test_invalid_state_marks_entry_retry(

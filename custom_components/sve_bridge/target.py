@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from ipaddress import IPv6Address
 from urllib.parse import urlsplit
 
 from .const import DEFAULT_PORT
@@ -12,29 +13,37 @@ def normalize_target(host_input: str, port: int = DEFAULT_PORT) -> tuple[str, in
     """Return (host, port) from 'host', 'host:port' or an http:// URL."""
     raw = str(host_input or "").strip()
     if not raw or any(ch.isspace() for ch in raw):
-        raise InvalidHost("host is empty or contains whitespace")
+        raise InvalidHost("host_empty")
 
     has_scheme = "://" in raw
     candidate = raw if has_scheme else "//" + raw
+    if not has_scheme and raw.count(":") >= 2 and not raw.startswith("["):
+        # Zeroconf reports an IPv6 host as a bare address, while urlsplit
+        # expects IPv6 literals to be bracketed.
+        try:
+            IPv6Address(raw)
+        except ValueError as err:
+            raise InvalidHost("host_port") from err
+        candidate = f"//[{raw}]"
     try:
         parsed = urlsplit(candidate)
         parsed_port = parsed.port
     except ValueError as err:
-        raise InvalidHost("invalid host or port") from err
+        raise InvalidHost("host_port") from err
 
     if has_scheme and parsed.scheme.lower() != "http":
-        raise InvalidHost("only http:// is supported by the bridge")
+        raise InvalidHost("host_scheme")
     if parsed.username or parsed.password:
-        raise InvalidHost("credentials are not accepted in the host field")
+        raise InvalidHost("host_credentials")
     if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
-        raise InvalidHost("enter only the bridge host and port")
+        raise InvalidHost("host_path")
     host = parsed.hostname
     if not host:
-        raise InvalidHost("missing hostname")
+        raise InvalidHost("host_missing")
 
     resolved_port = parsed_port if parsed_port is not None else int(port)
     if not 1 <= resolved_port <= 65535:
-        raise InvalidHost("port out of range")
+        raise InvalidHost("host_port")
     return host.lower(), resolved_port
 
 

@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import NAME, POLL_INTERVAL_SECONDS
+from .const import NAME, POLL_INTERVAL_SECONDS, REQUEST_TIMEOUT
 from .target import base_url
 
 if TYPE_CHECKING:
@@ -45,7 +45,7 @@ class SveBridgeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         session = async_get_clientsession(self.hass)
         try:
-            async with asyncio.timeout(5):
+            async with asyncio.timeout(REQUEST_TIMEOUT):
                 response = await session.get(self.state_url)
                 if response.status != 200:
                     raise UpdateFailed(

@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -34,13 +34,11 @@ class SveBinarySensorDescription(BinarySensorEntityDescription):
 BINARY_SENSOR_DESCRIPTIONS: tuple[SveBinarySensorDescription, ...] = (
     SveBinarySensorDescription(
         key="inverter_connected",
-        name="Inverter Connected",
         path=("inverter_connected",),
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
     ),
     SveBinarySensorDescription(
         key="grid_connected",
-        name="Grid Connected",
         path=("inverter", "grid_connected"),
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         require_source="inverter",
@@ -63,16 +61,17 @@ class SveBridgeBinarySensor(SveBridgeEntity, BinarySensorEntity):
         self.entity_description = description
         self._require_source = description.require_source
         self._attr_unique_id = f"{entry.data[CONF_BRIDGE_ID]}_{description.key}"
-        self._attr_name = description.name
+        self._attr_translation_key = description.key
         self._attr_device_class = description.device_class
 
     @property
     def is_on(self) -> bool | None:
-        return read_value(
+        value = read_value(
             self.coordinator.data,
             self.entity_description.path,
             "bool",
         )
+        return value if isinstance(value, bool) else None
 
 
 async def async_setup_entry(

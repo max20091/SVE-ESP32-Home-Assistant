@@ -24,6 +24,10 @@
           "host": "New hostname or IP address of the SVE bridge.",
           "port": "HTTP port of the bridge's web server."
         }
+      },
+      "discovery_confirm": {
+        "title": "Discovered SVE Bridge",
+        "description": "The bridge at {host}:{port} identified itself as {bridge_id}. Add it to Home Assistant?"
       }
     },
     "error": {
@@ -34,7 +38,169 @@
       "unknown": "Unexpected error while contacting the SVE bridge."
     },
     "abort": {
-      "already_configured": "This SVE bridge is already configured."
+      "already_configured": "This SVE bridge is already configured.",
+      "cannot_connect": "The discovered SVE bridge could not be reached.",
+      "invalid_host": "The discovered address is not a valid SVE bridge address.",
+      "invalid_response": "The discovered device did not identify as an SVE headless bridge.",
+      "missing_identity": "The discovered bridge did not report a stable inverter serial or MAC address.",
+      "reconfigure_successful": "The SVE bridge address was updated.",
+      "unique_id_mismatch": "The device at the new address is not the SVE bridge already configured.",
+      "unknown": "Unexpected error while contacting the discovered SVE bridge."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "pv_total_power": {
+        "name": "PV total power"
+      },
+      "pv1_voltage": {
+        "name": "PV1 voltage"
+      },
+      "pv1_current": {
+        "name": "PV1 current"
+      },
+      "pv1_power": {
+        "name": "PV1 power"
+      },
+      "pv2_voltage": {
+        "name": "PV2 voltage"
+      },
+      "pv2_current": {
+        "name": "PV2 current"
+      },
+      "pv2_power": {
+        "name": "PV2 power"
+      },
+      "grid_voltage": {
+        "name": "Grid voltage"
+      },
+      "grid_frequency": {
+        "name": "Grid frequency"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "load_power": {
+        "name": "Load power"
+      },
+      "battery_soc": {
+        "name": "Battery SOC"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      },
+      "battery_current": {
+        "name": "Battery current"
+      },
+      "battery_power": {
+        "name": "Battery power"
+      },
+      "battery_temperature": {
+        "name": "Battery temperature"
+      },
+      "backup_power": {
+        "name": "Backup power"
+      },
+      "smart_load_power": {
+        "name": "Smart load power"
+      },
+      "generator_power": {
+        "name": "Generator power"
+      },
+      "work_mode": {
+        "name": "Work mode"
+      },
+      "load_energy_today": {
+        "name": "Load energy today"
+      },
+      "load_energy_total": {
+        "name": "Load energy total"
+      },
+      "battery_charge_today": {
+        "name": "Battery charge today"
+      },
+      "battery_discharge_today": {
+        "name": "Battery discharge today"
+      },
+      "pv_energy_today": {
+        "name": "PV energy today"
+      },
+      "pv_energy_total": {
+        "name": "PV energy total"
+      },
+      "grid_import_today": {
+        "name": "Grid import today"
+      },
+      "grid_export_today": {
+        "name": "Grid export today"
+      },
+      "grid_import_total": {
+        "name": "Grid import total"
+      },
+      "grid_export_total": {
+        "name": "Grid export total"
+      },
+      "inverter_temperature": {
+        "name": "Inverter temperature"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "build": {
+        "name": "Build"
+      },
+      "inverter_frames": {
+        "name": "Inverter frames"
+      },
+      "inverter_errors": {
+        "name": "Inverter errors"
+      }
+    },
+    "binary_sensor": {
+      "inverter_connected": {
+        "name": "Inverter connected"
+      },
+      "grid_connected": {
+        "name": "Grid connected"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the SVE bridge: {error}"
+    },
+    "http_error": {
+      "message": "The SVE bridge returned HTTP {status} for {url}."
+    },
+    "invalid_json": {
+      "message": "The SVE bridge returned invalid JSON for {url}."
+    },
+    "invalid_service": {
+      "message": "The device at {url} is not an SVE headless bridge."
+    },
+    "invalid_state": {
+      "message": "The SVE bridge returned a state payload without inverter and battery data."
+    },
+    "missing_identity": {
+      "message": "The SVE bridge did not report an inverter serial or MAC address."
+    },
+    "host_empty": {
+      "message": "The host is empty or contains whitespace."
+    },
+    "host_scheme": {
+      "message": "Only http:// addresses are supported."
+    },
+    "host_credentials": {
+      "message": "Credentials are not accepted in the host field."
+    },
+    "host_path": {
+      "message": "Enter only the bridge host and port, without a path, query, or fragment."
+    },
+    "host_missing": {
+      "message": "The host is missing a hostname."
+    },
+    "host_port": {
+      "message": "The host or port is invalid. The port must be between 1 and 65535."
     }
   }
 }

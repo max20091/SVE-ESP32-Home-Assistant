@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
+
+type ValueKind = Literal["number", "text", "bool", "work_mode"]
 
 
 def nested(data: Mapping[str, Any] | None, path: tuple[str, ...]) -> Any:
@@ -61,7 +63,9 @@ def mask_allows(data: Mapping[str, Any] | None, bitmask: int | None) -> bool:
     return bool(mask & bitmask)
 
 
-def read_value(data: Mapping[str, Any] | None, path: tuple[str, ...], kind: str) -> Any:
+def read_value(
+    data: Mapping[str, Any] | None, path: tuple[str, ...], kind: str
+) -> Any:
     if kind == "number":
         return as_number(data, path)
     if kind == "text":

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
@@ -24,7 +24,7 @@ def build_device_info(
 ) -> DeviceInfo:
     data = coordinator.data if isinstance(coordinator.data, Mapping) else {}
     bridge_id = str(entry.data[CONF_BRIDGE_ID])
-    info: dict[str, Any] = {
+    info: DeviceInfo = {
         "identifiers": {(DOMAIN, bridge_id)},
         "name": "SVE",
         "manufacturer": MANUFACTURER,
@@ -41,7 +41,7 @@ def build_device_info(
     firmware = data.get("fw")
     if isinstance(firmware, str) and firmware:
         info["sw_version"] = firmware
-    return DeviceInfo(**info)
+    return info
 
 
 class SveBridgeEntity(CoordinatorEntity[SveBridgeCoordinator]):
