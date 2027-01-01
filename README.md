@@ -113,7 +113,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.16**. It is built without a display, touch
+The headless firmware is **sve-s3 0.17**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -206,7 +206,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.16` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.17` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -333,11 +333,12 @@ Diagnostic and maintenance routes include `/api/scan`, `/api/ble`,
 The local `/ota` page uses `/api/settings/unlock`, `/api/info`, `/api/state`
 and `/update` to install a release.
 `POST /api/ble?inv=1|0` toggles and persists the inverter BLE link without a
-login; `/api/ble` also reports its state. The manual picker uses three open
+login; `/api/ble` also reports its state. The manual picker uses four open
 LAN routes that only change the bridge's link target and never write inverter
-registers: `GET /api/inverter` reports the mode and connected address,
-`POST /api/inverter/scan` runs a five-second BLE scan and returns only
-SVE-like advertisements plus the currently connected inverter, and
+registers: `GET /api/inverter` reports the mode and connected address;
+`POST /api/inverter/scan` starts a five-second BLE scan and returns `202`
+immediately; `GET /api/inverter/scan` reports `scan_state` and, when done,
+only SVE-like advertisements plus the currently connected inverter; and
 `POST /api/inverter/select` accepts `{"addr":"AA:BB:CC:DD:EE:FF","type":0}`
 or `{"auto":true}`. The two POST routes require
 `Content-Type: application/json`. Other privileged routes require
@@ -354,7 +355,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.16` at the time of writing).
+  (`sve-s3 0.17` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -569,13 +570,14 @@ python -m pytest --cov=custom_components.sve_bridge --cov-report=term-missing
 python -m mypy
 ```
 
-The current tree passes **202 firmware host checks**, **21 Node tests** and
-**73 Home Assistant tests**, with **99.8% branch coverage** across the
+The current tree passes **290 firmware host checks**, **21 Node tests** and
+**75 Home Assistant tests**, with **99.82% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
 Node tests; the local `/ota` inline script is syntax-checked and the target/URL
-mapping is unit-tested. No live OTA, browser upload, serial port or hardware
-flash was exercised here. Validate the first flash, Wi-Fi join and OTA update
-on your own board.
+mapping is unit-tested. Live HTTP OTA has been exercised on the reference
+bridge; browser USB flashing, serial flashing and the browser OTA upload have
+not been validated in this workspace. Validate the first flash, Wi-Fi join and
+OTA update on your own board.
 
 ## Known limitations
 
@@ -608,6 +610,16 @@ on your own board.
   matching public target layout, HTTPS access to GitHub Pages and an online
   inverter for the password check. Partition-table and bootloader changes still
   need USB.
+- The prebuilt public images compile no admin password, so recovery-mode OTA
+  and reboot stay locked (normal maintenance needs an unlocked installer
+  session). Recovery from repeated boot failures requires USB flashing unless
+  the image is built with a local `SECRET_WEB_ADMIN_PASS`.
+- The integration's config-entry identity is the selected inverter's serial
+  (falling back to the bridge MAC only if firmware reports one). Using the
+  manual picker to switch the bridge to a different inverter can therefore make
+  Home Assistant duplicate detection or the reconfigure flow see a different
+  device identity. The existing config entry keeps polling the bridge, but
+  reconfiguration or re-adding may need the original inverter selected.
 
 ## Security notes
 
@@ -615,10 +627,16 @@ on your own board.
   the admin password and telemetry are visible to anyone on that LAN. Do not
   expose the board or Home Assistant to the internet.
 - OTA images are gated by the admin header/session (the local `/ota` page uses
-  an unlocked installer session) but are not cryptographically signed; flash
-  encryption and secure boot are not enabled.
+  an unlocked installer session) but are not cryptographically signed. The
+  local `/ota` page checks the downloaded byte size and confirms the reported
+  version/build after reboot, but neither the page nor the firmware verifies a
+  SHA-256 digest or signature before writing. Flash encryption and secure boot
+  are not enabled.
 - Because the BLE on/off control is unauthenticated on the LAN, anyone who can
-  reach the board can pause telemetry until it is turned back on. Other
+  reach the board can pause telemetry until it is turned back on. The manual
+  picker routes are also open: anyone on the LAN can pin a different inverter
+  address (persisted in NVS) or return the bridge to automatic selection. They
+  only change the bridge link and never write inverter registers. Other
   maintenance and settings controls remain protected.
 - The settings password is the vendor installer password; use a trusted LAN.
 

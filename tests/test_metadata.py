@@ -139,3 +139,24 @@ def test_quality_scale_file_covers_all_rules() -> None:
             assert value["status"] in {"done", "exempt"}, name
             if value["status"] == "exempt":
                 assert value.get("comment"), name
+
+
+def test_license_files_and_notices_are_present() -> None:
+    """Project and browser runtime licenses stay checked into the repository."""
+    assert (ROOT / "LICENSE").is_file()
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    license_readme = (ROOT / "licenses" / "README.md").read_text(encoding="utf-8")
+    for name in (
+        "Apache-2.0.txt",
+        "LGPL-2.1.txt",
+        "MIT-ArduinoJson.txt",
+        "BSD-3-Clause.txt",
+        "0BSD.txt",
+        "MIT-pako.txt",
+        "Zlib.txt",
+        "MIT-atob-lite.txt",
+    ):
+        assert (ROOT / "licenses" / name).is_file()
+        assert name in license_readme
+    for component in ("ESP Web Tools", "lit", "tslib", "pako", "atob-lite"):
+        assert component in notices

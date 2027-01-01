@@ -781,51 +781,60 @@ void sendInverterSelection(bool pending = false) {
 
 void handleInverterStatus() { sendInverterSelection(); }
 
-void handleInverterScan() {
-  if (!requireJsonContentType()) return;
-  ble_picker_scan_start();
-  // The BLE task runs the scan; wait for its result so one request gives the
-  // page a complete list. A running discovery exits early for this request.
-  for (int i = 0; i < 220; ++i) {
-    const int st = ble_picker_scan_state();
-    if (st == 3 || st == 4) break;
-    delay(100);
-  }
-  const int st = ble_picker_scan_state();
-  if (st != 3) {
-    sendJsonRaw(st == 4 ? 502 : 504,
-                st == 4 ? "{\"ok\":false,\"error\":\"scan_failed\"}"
-                        : "{\"ok\":false,\"error\":\"scan_timeout\"}");
-    return;
-  }
+// Add the filtered picker results to a JSON document. A connected inverter
+// usually stops advertising, so include it explicitly; this lets the user pin
+// the inverter that is already live.
+void addPickerDevices(JsonDocument& doc) {
   BleDeviceInfo d[16];
   const int n = ble_scan_snapshot(d, 16);
   const BleStatus s = ble_status();
-  JsonDocument doc;
-  doc["ok"] = true;
   JsonArray arr = doc["devices"].to<JsonArray>();
   bool current_seen = false;
   for (int i = 0; i < n; ++i) {
     if (!d[i].adv_inverter) continue;
     if (s.inv_connected && strcmp(d[i].addr, s.inv_name) == 0) current_seen = true;
     JsonObject o = arr.add<JsonObject>();
-    o["addr"] = d[i].addr;
-    o["name"] = d[i].name;
+    o["addr"] = String(d[i].addr);
+    o["name"] = String(d[i].name);
     o["rssi"] = d[i].rssi;
     o["type"] = d[i].addr_type;
     o["adv_inverter"] = true;
   }
-  // A connected inverter usually stops advertising, so include it explicitly:
-  // this lets the user pin the inverter that is already live.
   if (s.inv_connected && s.inv_name[0] && !current_seen) {
     JsonObject o = arr.add<JsonObject>();
-    o["addr"] = s.inv_name;
+    o["addr"] = String(s.inv_name);
     o["name"] = "Connected inverter";
     o["rssi"] = s.inv_rssi;
     o["type"] = s.inv_addr_type;
     o["adv_inverter"] = true;
   }
   doc["count"] = arr.size();
+}
+
+// POST queues a scan and returns immediately. The single-threaded web server
+// must stay responsive for the local page and Home Assistant polling while the
+// BLE task scans. The page polls GET /api/inverter/scan until it is done.
+void handleInverterScan() {
+  if (!requireJsonContentType()) return;
+  ble_picker_scan_start();
+  JsonDocument doc;
+  doc["ok"] = true;
+  doc["scanning"] = true;
+  doc["scan_state"] = ble_picker_scan_state();
+  sendJsonDoc(202, doc);
+}
+
+void handleInverterScanResult() {
+  const int st = ble_picker_scan_state();
+  JsonDocument doc;
+  doc["ok"] = (st != 4);
+  doc["scan_state"] = st;
+  doc["scanning"] = (st == 1 || st == 2);
+  if (st == 4) {
+    doc["error"] = "scan_failed";
+  } else if (st == 3) {
+    addPickerDevices(doc);
+  }
   sendJsonDoc(200, doc);
 }
 
@@ -988,6 +997,7 @@ void web_start(bool recovery) {
     server.on("/api/state", HTTP_GET, handleState);
     server.on("/api/scan", HTTP_GET, handleScan);
     server.on("/api/inverter", HTTP_GET, handleInverterStatus);
+    server.on("/api/inverter/scan", HTTP_GET, handleInverterScanResult);
     server.on("/api/inverter/scan", HTTP_POST, handleInverterScan);
     server.on("/api/inverter/select", HTTP_POST, handleInverterSelect);
     server.on("/api/demo", HTTP_GET, handleDemo);

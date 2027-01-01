@@ -8,8 +8,8 @@ Android app; no app package or extracted app code is redistributed.
 |---|---|---|
 | `sve-registers.md` | SVE/Senergytec inverter BLE Modbus register map, framing and field decode, with app line citations | Static analysis of the SVE Tech React Native bundle; `0x2016` SOH from SolarTouch 6.17.9 |
 | `sve-registers.json` | Machine-readable version of the SVE register map | Same analysis; revised for SolarTouch `0x2016` SOH |
-| `sve-settings.md` | Installer password register, 134-setting advanced catalog, read blocks, Modbus `0x06` write/echo protocol, web auth model | Static analysis of the SVE Tech bundle; read-only live checks on a reference inverter |
-| `sve-settings-catalog.json` | Machine-readable 134-setting catalog used to generate the firmware (labels, groups, registers, types, units, options, sensitivity) | Static analysis of the SVE Tech bundle; labels/overrides curated for the firmware |
+| `sve-settings.md` | Installer password register, 190-setting advanced catalog, read blocks, Modbus `0x06` write/echo protocol, web auth model | Static analysis of the SVE Tech bundle; read-only live checks on a reference inverter |
+| `sve-settings-catalog.json` | Machine-readable 190-setting catalog used to generate the firmware (labels, groups, registers, types, units, options, sensitivity) | Static analysis of the SVE Tech bundle; labels/overrides curated for the firmware |
 
 Synthetic SVE inverter frames used by the host tests are built in
 `firmware/test/fixtures.h` (Modbus RTU `0x03` responses for the `0x1010`,
@@ -24,12 +24,13 @@ Synthetic SVE inverter frames used by the host tests are built in
 - Modbus RTU, slave address `0x01`, function `0x03` (read holding
   registers), CRC16-Modbus little-endian on the wire. The default telemetry
   path is read-only. The password-protected settings page can additionally
-  send function `0x06` for the 134-setting catalog; see `sve-settings.md` and
+  send function `0x06` for the 190-setting catalog; see `sve-settings.md` and
   `sve-settings-catalog.json`.
 - Blocks read by the firmware: `0x1010` (104 words, PV1/PV2/total, inverter
-  temperature and work mode), `0x1300` (125 words, grid/load/backup/smart/gen),
-  `0x2000` (55 words, battery values reported by the inverter), `0x1A00`
-  (48 words, model/serial/firmware).
+  temperature and work mode), `0x1300` (126 words, grid/load/backup/smart/gen),
+  `0x2000` (55 words, battery values reported by the inverter), `0x1001`
+  (15 words, AC output phases), `0x1A00` (48 words, model/serial/firmware),
+  plus `0x2100` (98 words) and `0x209A` (1 word) on the slow cycle.
 - Writes: only via an unlocked settings session, one register at a time
   (`0x06`), followed by a block read-back. The write path is host-tested but
   was not exercised on the live inverter.

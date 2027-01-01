@@ -186,7 +186,7 @@ void addSchedulerSlot(JsonArray& slots, uint8_t index, const uint16_t* words) {
     char text[12];
     snprintf(text, sizeof text, "%04u-%02u-%02u", (unsigned)date.year,
              (unsigned)date.month, (unsigned)date.day);
-    o["date"] = text;
+    o["date"] = String(text);
   } else {
     o["date"] = "";
   }

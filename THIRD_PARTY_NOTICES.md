@@ -2,13 +2,14 @@
 
 The project's own source code is licensed under **GPL-3.0-or-later** (see
 `LICENSE`), except where noted below. Third-party components remain under
-their own licenses. This file credits every direct dependency used by the
+their own licenses. This file credits the third-party components used by the
 firmware, browser flasher, Home Assistant integration and development tools.
-Full license texts are under [`licenses/`](licenses/).
+Full license texts for the redistributed and runtime components are under
+[`licenses/`](licenses/).
 
 ## Included in the compiled firmware images
 
-The images in `webflash/fw/` (and local PlatformIO builds of `sve-s3 0.9`)
+The images in `webflash/fw/` (and local PlatformIO builds of `sve-s3 0.17`)
 contain object code from the components below. PlatformIO downloads their
 sources at build time; they are not vendored in this repository.
 
@@ -29,11 +30,16 @@ framework is selected by `firmware/platformio.ini`.
 - **ESP Web Tools** 10.5.2 — Apache-2.0 —
   https://github.com/esphome/esp-web-tools
   The page loads it from jsDelivr at runtime; it is not copied into this
-  repository. Version 10.5.2 declares `@improv-wifi/serial-sdk`,
-  `@material/web`, `esptool-js`, `lit` and `tslib` as its own dependencies;
-  those packages are delivered from the same CDN under their respective
-  licenses. The local `webflash/` source (the page, install logic, manifest
-  helper and Wi-Fi blob builder) is original project code.
+  repository. ESP Web Tools 10.5.2 declares these direct runtime
+  dependencies: `@improv-wifi/serial-sdk` 3.0.0 (Apache-2.0),
+  `@material/web` ^2.5.0 (Apache-2.0), `esptool-js` ^0.7.0 (Apache-2.0),
+  `lit` ^3.2.1 (BSD-3-Clause) and `tslib` ^2.8.1 (0BSD). The published
+  packages also bundle transitive dependencies such as `@lit/context`
+  (BSD-3-Clause), `pako` (MIT AND Zlib) and `atob-lite` (MIT). These
+  packages are delivered from jsDelivr and are not copied into this
+  repository; their license texts are in [`licenses/`](licenses/).
+  The local `webflash/` source (the page, install logic, manifest helper
+  and Wi-Fi blob builder) is original project code.
 
 ## Home Assistant integration and tests
 
@@ -104,6 +110,9 @@ These tools are used to build or test the project and are not redistributed:
 - **Node.js** 26 — MIT — https://github.com/nodejs/node (runs the browser-side tests)
 - **bash, GCC** and the Python standard library are used by the local build and
   host-test scripts.
+
+These tools are not redistributed; the license names above are for attribution
+and their full texts are available from the upstream projects.
 
 ## License texts
 

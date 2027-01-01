@@ -264,6 +264,15 @@ bool try_cached(Link& L) {
   return bind(L, NimBLEAddress(std::string(L.addr_str), L.addr_type));
 }
 
+// Advertisement names are arbitrary bytes from nearby devices. Keep them
+// printable ASCII so logs and JSON responses are always valid UTF-8.
+void sanitize_adv_name(char* s) {
+  for (; *s; ++s) {
+    const unsigned char c = (unsigned char)*s;
+    if (c < 0x20 || c > 0x7e) *s = '?';
+  }
+}
+
 // Record what a scan saw, so /api/scan and the picker show exactly what the
 // board sees. A picker scan only updates the target RSSI when the target is the
 // selected/bound inverter; discovery keeps the historical any-inverter update.
@@ -275,6 +284,7 @@ int record_scan_results(NimBLEScanResults& res, bool update_target_rssi) {
     BleDeviceInfo& e = g_scan[g_scan_n];
     snprintf(e.addr, sizeof e.addr, "%s", d.getAddress().toString().c_str());
     snprintf(e.name, sizeof e.name, "%s", d.haveName() ? d.getName().c_str() : "");
+    sanitize_adv_name(e.name);
     e.rssi = (int16_t)d.getRSSI();
     e.addr_type = d.getAddress().getType();
     e.adv_inverter = adv_is_inverter(d);
@@ -679,12 +689,10 @@ void task(void*) {
 
     if (!g_inv_enabled && g_inv.connected) { drop(g_inv); g_st.inv_connected = false; }
     if (g_inv_enabled && !g_inv.connected && now >= g_inv.next_try) {
-      if (!try_cached(g_inv)) {
-        // Manual selection is a pin, not a preference: never fall back to a
-        // different inverter. Automatic mode keeps the original discovery.
-        if (g_st.manual_selected) g_inv.next_try = millis() + LINK_BACKOFF_MS;
-        else discover();
-      }
+      // try_inv() only accepts the cached address, so scanning/probing other
+      // devices cannot fix a failed direct reconnect. Discover only when no
+      // address is known (first boot or after clearing a manual pin).
+      if (!try_cached(g_inv) && !g_inv.have_addr) discover();
     }
 
     // Burst window expired: release the inverter so its own Wi-Fi comes back.

@@ -153,9 +153,11 @@ format and the installed-layout target mapping:
 `bash firmware/tools/run_host_tests.sh`. The OTA launcher URL helper has its own
 tests in `tests/ota_url.test.mjs`.
 
-This workspace tested the page logic with Node and static checks only; there
-was no browser, serial, device flash or live OTA update. Validate the first
-flash and update on your own board.
+This workspace has tested the page logic with Node and static checks and has
+performed live HTTP OTA on the reference bridge through the local `/ota`
+endpoint by script. Browser USB flashing, serial flashing and the
+browser-driven `/ota` upload have not been tested. Validate the first flash
+and update on your own board.
 
 ## Credits and license
 

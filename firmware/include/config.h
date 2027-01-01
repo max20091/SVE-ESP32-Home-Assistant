@@ -1,7 +1,6 @@
 #pragma once
-// Optional manual override. Leave empty to auto-discover by GATT profile.
-// Fill this in once you know the address (nRF Connect, or the app's log).
-#define INVERTER_BLE_ADDR ""   // e.g. "aa:bb:cc:dd:ee:ff"
+// Manual inverter selection is stored at runtime in NVS through the local
+// picker (/api/inverter/select); there is no compile-time address override.
 
 // Wi-Fi: credentials come from include/secrets.h (git-ignored). Copy
 // include/secrets.example.h to include/secrets.h and fill it in. With an empty
@@ -72,15 +71,8 @@
 #define HA_SUN_HOURS_ENTITY     "sensor.open_meteo_sun_hours"
 #define HA_WEATHER_CODE_ENTITY  "sensor.open_meteo_weather_code"
 
-// OTA: lets future firmware updates happen over Wi-Fi (ArduinoOTA, LAN only).
-// Set OTA_PASSWORD to a non-empty string to require it; empty = no auth, so
-// only enable on a trusted network.
-// ArduinoOTA (espota/UDP) is unused: updates go through the HTTP /update handler,
-// which needs no extra libraries. Dropping it frees ~40 KB of flash.
-#define OTA_ENABLE 0
- #define FW_VERSION "sve-s3 0.16"
-#define OTA_HOSTNAME "sve-s3"
-#define OTA_PASSWORD ""
+// OTA is HTTP-only through /update; ArduinoOTA/espota (UDP) is not compiled in.
+#define FW_VERSION "sve-s3 0.17"
 
 // Boot-failure recovery. After this many consecutive aborted boots the app
 // skips BLE, HA and weather and starts only a minimal Wi-Fi/AP OTA

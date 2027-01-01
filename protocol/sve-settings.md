@@ -321,14 +321,17 @@ first. The write path was **not tested against the live inverter**.
   also protects the fallback AP (WPA2) when 8..63 characters; otherwise a
   random per-device AP password is persisted in NVS and printed on serial.
 - The manual inverter picker routes (`GET /api/inverter`,
-  `POST /api/inverter/scan`, `POST /api/inverter/select`) are intentionally
-  open on the LAN like the simple BLE on/off control. They only choose which
-  single inverter the bridge links to and never write inverter registers. The
-  two POST routes require `Content-Type: application/json`; the scan route
-  returns only SVE-like advertisements plus the currently connected inverter,
-  not every nearby BLE device. Manual selections are stored in NVS keys
-  `inv_addr`, `inv_type` and `inv_manual` in namespace `sve`; selecting
-  automatic removes them.
+  `POST /api/inverter/scan`, `GET /api/inverter/scan`,
+  `POST /api/inverter/select`) are intentionally open on the LAN like the
+  simple BLE on/off control. They only choose which single inverter the bridge
+  links to and never write inverter registers. The two POST routes require
+  `Content-Type: application/json`. `POST /api/inverter/scan` queues the
+  five-second scan and returns 202 immediately, so Home Assistant polling is not
+  blocked; `GET /api/inverter/scan` reports `scan_state` and, when done, only
+  SVE-like advertisements plus the currently connected inverter, not every
+  nearby BLE device. Manual selections are stored in NVS keys `inv_addr`,
+  `inv_type` and `inv_manual` in namespace `sve`; selecting automatic
+  removes them.
 - The page keeps the token only in a JS variable and sessionStorage; it never
   stores the password. Search, group filtering, the Show unavailable settings
   toggle, time inputs, disabled unavailable rows and the sensitive-confirmation
