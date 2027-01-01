@@ -90,6 +90,12 @@
             password. Header admin authentication is disabled unless you rebuild with
             your own <code>secrets.h</code>.
           </p>
+          <p class="fine">
+            This page currently flashes the <strong>16 MB</strong> layout
+            (N16R8 or another 16 MB ESP32-S3 module). It does not auto-select the
+            4 MB or 8 MB builds; use the PlatformIO targets in the repository for
+            those boards.
+          </p>
         </section>
       </section>
 
@@ -181,6 +187,12 @@
     </noscript>
 
     <footer class="site-footer">
+      <p>
+        Source code:
+        <a href="https://github.com/max20091/SVE-ESP32-Home-Assistant" target="_blank" rel="noopener noreferrer">github.com/max20091/SVE-ESP32-Home-Assistant</a>
+        · firmware: <a href="https://github.com/max20091/SVE-ESP32-Home-Assistant/tree/main/firmware">firmware/</a>
+        · flasher: <a href="https://github.com/max20091/SVE-ESP32-Home-Assistant/tree/main/webflash">webflash/</a>
+      </p>
       <p>
         Flashing engine:
         <a href="https://github.com/esphome/esp-web-tools" target="_blank" rel="noopener noreferrer">ESP Web Tools 10.5.2</a>
