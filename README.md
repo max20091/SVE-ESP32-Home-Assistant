@@ -97,7 +97,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.9**. It is built without a display, touch
+The headless firmware is **sve-s3 0.10**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -108,37 +108,36 @@ otherwise falls back to `include/secrets.example.h`. The public environments add
 `-DSVE_PUBLIC_BUILD=1`, forcing `secrets.example.h` in `config.h` so local Wi-Fi,
 HA tokens and admin passwords cannot be compiled in.
 
+Build and package each browser target in sequence. Each build updates
+`include/build_stamp.h`, so package a target immediately after its own build
+to keep the embedded stamp and the manifest/build-info aligned:
+
 ```bash
 cd firmware
-pio run -e esp32s3_headless_public
-# Smaller modules:
-pio run -e esp32s3_headless_4mb_public
-pio run -e esp32s3_headless_8mb_public
-```
-
-Package all three browser targets:
-
-```bash
 # 16 MB (manifest.json / build-info.json / fw/)
+pio run -e esp32s3_headless_public
 python3 tools/package_webflash.py --target 16mb --build-dir .pio/build/esp32s3_headless_public
 
 # 8 MB (manifest-8mb.json / build-info-8mb.json / fw-8mb/)
+pio run -e esp32s3_headless_8mb_public
 python3 tools/package_webflash.py --target 8mb --build-dir .pio/build/esp32s3_headless_8mb_public
 
 # 4 MB (manifest-4mb.json / build-info-4mb.json / fw-4mb/)
+pio run -e esp32s3_headless_4mb_public
 python3 tools/package_webflash.py --target 4mb --build-dir .pio/build/esp32s3_headless_4mb_public
 ```
 
 The packager selects the matching partition CSV and expected offsets for
 `--target`, verifies the partition table, refuses to package if a local
-`secrets.h` value is found in the public application image, copies the four
-flash parts and writes a target-specific manifest and build-info. The 16 MB
+`secrets.h` value is found in the public application image, requires the
+configured firmware version and build stamp to be present in the application
+image, copies the four flash parts and writes a target-specific manifest and
+build-info. The 16 MB
 target keeps `webflash/manifest.json`, `webflash/build-info.json` and
 `webflash/fw/`; 8 MB uses `manifest-8mb.json`, `build-info-8mb.json` and
 `fw-8mb/`; 4 MB uses `manifest-4mb.json`, `build-info-4mb.json` and
 `fw-4mb/`. It needs `PLATFORMIO_CORE_DIR` only when your PlatformIO core is
-not in the default location. Run the matching build immediately before
-packaging it so the build stamp stays aligned.
+not in the default location.
 
 The web flasher has a manual 16 MB / 8 MB / 4 MB selector; flash size is not
 auto-detected. Each selected target serves its own image and metadata, with
@@ -191,7 +190,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.9` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.10` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -278,7 +277,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.9` at the time of writing).
+  (`sve-s3 0.10` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -299,6 +298,9 @@ values come from the inverter's own battery registers.
 - **4 diagnostic sensors** (disabled by default): firmware, build, inverter
   frames and inverter errors. Enable them from the entity settings if needed.
 - **2 connectivity binary sensors**: Inverter connected and Grid connected.
+- **Grid connected** comes from bit 13 of the inverter's `0x104A` status word
+  (0 = grid working, 1 = grid none). It is **unknown** until the bridge has read
+  that word; it is never inferred from grid voltage or power.
 - **Discovery**: the bridge advertises the mDNS service `sve-s3._http._tcp`;
   Home Assistant offers it for confirmation. Existing entries are updated to
   the newly discovered host/port when the unique bridge identity matches.

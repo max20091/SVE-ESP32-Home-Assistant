@@ -72,7 +72,8 @@ struct RegMap {
 };
 
 // Synthetic 0x1010 x 104 MPPT block: PV1 352.4 V / 8.45 A / 2980.0 W,
-// PV2 289.1 V / 5.12 A / 1479.0 W, total 4459.0 W, inverter 51 C, work mode 3.
+// PV2 289.1 V / 5.12 A / 1479.0 W, total 4459.0 W, inverter 51 C,
+// status word 3 (inverter state GRID_ON, grid WORKING).
 inline RegMap make_mppt_block() {
   RegMap m;
   m.init(inverter::kAddrMppt, inverter::kAddrMpptWords);
@@ -86,7 +87,7 @@ inline RegMap make_mppt_block() {
   m.set32(0x1021, 12345);  // PV lifetime 12345 kWh
   m.set32(0x1027, 4567);   // PV today 4567 Wh = 4.567 kWh
   m.setS16(0x101C, 51);    // BasicTemperature = inverter temperature 51 C
-  m.set(0x104A, 3);
+  m.set(0x104A, 3);  // HybStatus: inverter GRID_ON, grid working
   return m;
 }
 

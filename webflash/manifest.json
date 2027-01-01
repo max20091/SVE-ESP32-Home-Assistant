@@ -1,6 +1,6 @@
 {
   "name": "SVE Headless Bridge",
-  "version": "sve-s3 0.9",
+  "version": "sve-s3 0.10",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 0,
   "builds": [

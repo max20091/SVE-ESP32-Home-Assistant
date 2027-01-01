@@ -353,6 +353,10 @@ def main() -> int:
     boot_app0_data = boot_app0.read_bytes()
 
     require(version.encode("utf-8") in firmware, "firmware.bin does not contain FW_VERSION")
+    require(
+        stamp.encode("utf-8") in firmware,
+        "firmware.bin does not contain FW_BUILD_STAMP",
+    )
     require(len(bootloader) <= BOOTLOADER_LIMIT, "bootloader.bin exceeds the 0x8000 limit")
     require(
         len(firmware) <= target["app0_size"],

@@ -228,7 +228,12 @@ void handleState() {
   i["grid_voltage"] = t.gridVoltage;
   i["grid_freq"] = t.gridFreq;
   i["grid_power"] = t.gridPower;
-  i["grid_connected"] = t.gridConnected;
+  // Unknown until the 0x104A status word has been read.
+  if (t.validMask & TF_GRID_CONNECTED) {
+    i["grid_connected"] = t.gridConnected;
+  } else {
+    i["grid_connected"] = nullptr;
+  }
   i["load_power"] = t.loadPower;
   i["backup_power"] = t.backupPower;
   i["smart_power"] = t.smartPower;

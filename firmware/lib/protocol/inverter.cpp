@@ -173,6 +173,10 @@ bool decode_mppt(const uint8_t* data, size_t nbytes, Telemetry& tel) {
   if (v.u16(kRegWorkMode, &vu)) {
     tel.workMode = vu <= 0xFF ? (uint8_t)vu : 0xFF;
     tel.validMask |= TF_WORK_MODE;
+    // WORK_MODE / HybStatus bit 13 is the grid state:
+    // 0 = WORKING, 1 = NONE.  Do not infer it from grid voltage/power.
+    tel.gridConnected = (vu & (1u << 13)) == 0;
+    tel.validMask |= TF_GRID_CONNECTED;
     any = true;
   }
   // PV3 (0x1018) and PV4 (0x103E) are decoded by the app but Telemetry has

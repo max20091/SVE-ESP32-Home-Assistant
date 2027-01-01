@@ -69,13 +69,15 @@ int main() {
     CHECK(nearf(tel.energyTodayKwh, 4.567f, 0.001f), "PV today energy 4567 Wh = 4.567 kWh");
     CHECK(nearf(tel.inverterTempC, 51.0f, 0.01f), "inverter temperature 51 C");
     CHECK(tel.workMode == 3, "work mode 0x104A = 3");
+    CHECK(tel.gridConnected, "grid connected from 0x104A bit 13 clear");
     CHECK((tel.validMask & (TF_PV_VOLTAGE | TF_PV_CURRENT | TF_PV_POWER | TF_PV2_VOLTAGE |
                             TF_PV2_CURRENT | TF_PV2_POWER | TF_PV_TOTAL_POWER | TF_WORK_MODE |
-                            TF_ENERGY_TOTAL | TF_ENERGY_TODAY | TF_INVERTER_TEMP)) ==
+                            TF_ENERGY_TOTAL | TF_ENERGY_TODAY | TF_INVERTER_TEMP |
+                            TF_GRID_CONNECTED)) ==
               (TF_PV_VOLTAGE | TF_PV_CURRENT | TF_PV_POWER | TF_PV2_VOLTAGE | TF_PV2_CURRENT |
                TF_PV2_POWER | TF_PV_TOTAL_POWER | TF_WORK_MODE | TF_ENERGY_TOTAL | TF_ENERGY_TODAY |
-               TF_INVERTER_TEMP),
-          "all PV/work-mode/energy/inverter-temperature valid bits set");
+               TF_INVERTER_TEMP | TF_GRID_CONNECTED),
+          "all PV/work-mode/energy/temperature/grid valid bits set");
     CHECK((tel.validMask & TF_GRID_POWER) == 0 && tel.gridPower == 0.0f,
           "unproven grid power stays unset after MPPT decode");
     CHECK((tel.validMask & TF_BATT_SOC) == 0, "unproven battery SOC stays unset after MPPT decode");
@@ -98,6 +100,43 @@ int main() {
     CHECK(inverter::decode_block(0x1010, nr.data, nr.data_len, t30), "sentinel block decodes");
     CHECK((t30.validMask & TF_INVERTER_TEMP) == 0,
           "BasicTemperature -30 is unavailable, not a reading");
+
+    // Live 0x104A status word: 99 = 0x0063 -> inverter GRID_ON, grid WORKING.
+    svefix::RegMap live_status = svefix::make_mppt_block();
+    live_status.set(0x104A, 0x0063);
+    uint8_t lsf[512];
+    size_t lslen = live_status.build(lsf, sizeof lsf);
+    modbus::Response lr{};
+    CHECK(lslen == 213 && modbus::parse_response(lsf, lslen, 0x03, &lr) == modbus::ParseError::Ok,
+          "live-status response parses");
+    Telemetry live{};
+    CHECK(inverter::decode_block(0x1010, lr.data, lr.data_len, live), "live-status block decodes");
+    CHECK((live.validMask & TF_GRID_CONNECTED) != 0 && live.gridConnected,
+          "0x0063 status reports grid connected");
+
+    // Bit 13 set means GRID = NONE; it must not be inferred from voltage.
+    svefix::RegMap no_grid = svefix::make_mppt_block();
+    no_grid.set(0x104A, 0x2003);
+    uint8_t ngf[512];
+    size_t nglen = no_grid.build(ngf, sizeof ngf);
+    modbus::Response ngr{};
+    CHECK(nglen == 213 && modbus::parse_response(ngf, nglen, 0x03, &ngr) == modbus::ParseError::Ok,
+          "no-grid-status response parses");
+    Telemetry ng{};
+    CHECK(inverter::decode_block(0x1010, ngr.data, ngr.data_len, ng), "no-grid-status block decodes");
+    CHECK((ng.validMask & TF_GRID_CONNECTED) != 0 && !ng.gridConnected,
+          "0x104A bit 13 set reports grid disconnected");
+
+    // A short block without 0x104A cannot claim a grid state.
+    svefix::RegMap short_mppt;
+    short_mppt.init(0x1010, 4);
+    short_mppt.set(0x1010, 3524);
+    short_mppt.setS16(0x1011, 845);
+    short_mppt.set32(0x1012, 29800);
+    Telemetry unknown;
+    CHECK(decode_regmap(short_mppt, 0x1010, unknown), "short MPPT block decodes");
+    CHECK((unknown.validMask & TF_GRID_CONNECTED) == 0,
+          "grid state remains unknown without the 0x104A status word");
 
     // A frame with a corrupted payload byte must be rejected by the Modbus layer.
     uint8_t bad[512];

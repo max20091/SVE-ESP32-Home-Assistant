@@ -36,6 +36,7 @@ enum : uint64_t {
   TF_BATT_ENERGY  = 1u << 31,
   // Extended validity bits (validMask is 64-bit).
   TF_INVERTER_TEMP = 1ull << 32,
+  TF_GRID_CONNECTED = 1ull << 33,
 };
 
 #if defined(__cpp_aggregate_paren_init) || __cplusplus >= 202002L
@@ -63,7 +64,7 @@ struct Telemetry {
   float battVoltage = 0, battCurrent = 0, battPower = 0;
   float battSoc = 0, battTempC = 0;
 
-  bool gridConnected = false;
+  bool gridConnected = false;   // 0x104A bit 13: 0 = WORKING, 1 = NONE
   bool pv2Present = true;       // SVE inverter has two PV inputs
   uint8_t workMode = 0xFF;      // SVE hybrid work mode code (0xFF = unknown)
   uint16_t deviceType = 0;      // legacy; SVE uses platform/model string
