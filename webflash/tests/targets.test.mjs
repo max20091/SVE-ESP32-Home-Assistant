@@ -62,13 +62,17 @@ test("each packaged target has a matching manifest, build-info and parts", () =>
   }
 });
 
-test("page exposes the target selector and flash-layout field", () => {
+test("page exposes the target selector, OTA launcher and flash-layout field", () => {
   const html = readFileSync(join(webflashRoot, "index.html"), "utf8");
   assert.match(html, /id="target"/);
   assert.match(html, /id="flash-layout"/);
   assert.match(html, /id="chip-family"/);
   assert.match(html, /not auto-detected/);
   assert.match(html, /app\.mjs/);
+  assert.match(html, /id="ota-host"/);
+  assert.match(html, /id="ota-link"/);
+  assert.match(html, /id="ota-error"/);
+  assert.match(html, /href="http:\/\/sve-s3\.local\/ota"/);
 });
 
 test("16 MB package drops SPIFFS and expands both OTA slots", () => {

@@ -184,6 +184,39 @@ h1 {
 .block { margin-bottom: 30px; }
 .block p { max-width: 68ch; }
 
+.ota-block {
+  padding: 17px 18px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.ota-block h2 { margin-bottom: 6px; }
+.ota-block .field-label { margin-top: 16px; }
+.ota-block .field-error { margin: -6px 0 8px; }
+.ota-host { margin-bottom: 12px; }
+.block-actions { margin: 12px 0; }
+
+.block-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14.5px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.block-link:hover { filter: brightness(1.06); }
+.block-link:active { transform: translateY(1px); }
+.block-link[aria-disabled="true"] { pointer-events: none; opacity: 0.55; }
+
 .firmware-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

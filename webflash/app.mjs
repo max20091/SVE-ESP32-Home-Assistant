@@ -7,6 +7,7 @@
 
 import { WIFI_BLOB_SIZE, buildWifiBlob, validateWifi } from "./wifi_blob.mjs";
 import { WIFI_PART_PATH, addWifiPart } from "./manifest_utils.mjs";
+import { otaPageUrl } from "./ota_url.mjs";
 import { DEFAULT_TARGET_ID, TARGETS, findTarget } from "./targets.mjs";
 
 const ESP_WEB_TOOLS_VERSION = "10.5.2";
@@ -36,6 +37,9 @@ const el = {
   fwSize: $("fw-size"),
   wifiOffset: $("wifi-offset"),
   flashLayout: $("flash-layout"),
+  otaHost: $("ota-host"),
+  otaLink: $("ota-link"),
+  otaError: $("ota-error"),
 };
 
 const state = {
@@ -161,6 +165,27 @@ function syncForm() {
   el.installButton.textContent = state.cdnReady ? "Install firmware" : "Loading installer…";
 }
 
+function syncOtaLink() {
+  if (!el.otaHost || !el.otaLink) return;
+  const url = otaPageUrl(el.otaHost.value);
+  if (url) {
+    el.otaLink.setAttribute("href", url);
+    el.otaLink.removeAttribute("aria-disabled");
+    el.otaLink.removeAttribute("tabindex");
+    el.otaHost.removeAttribute("aria-invalid");
+    if (el.otaError) el.otaError.textContent = "";
+    return;
+  }
+  el.otaLink.removeAttribute("href");
+  el.otaLink.setAttribute("aria-disabled", "true");
+  el.otaLink.setAttribute("tabindex", "-1");
+  el.otaHost.setAttribute("aria-invalid", "true");
+  if (el.otaError) {
+    el.otaError.textContent =
+      "Use a local hostname or IP address (for example sve-s3.local), without spaces.";
+  }
+}
+
 function validateBuild(manifest, info, target) {
   if (info.target !== target.id) {
     throw new Error("build-info target mismatch");
@@ -264,6 +289,9 @@ async function loadTarget(target) {
   }
   syncForm();
 }
+
+if (el.otaHost) el.otaHost.addEventListener("input", syncOtaLink);
+syncOtaLink();
 
 el.ssid.addEventListener("input", syncForm);
 el.pass.addEventListener("input", syncForm);

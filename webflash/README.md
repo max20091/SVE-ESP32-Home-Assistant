@@ -1,8 +1,9 @@
-# Browser USB flasher
+# Browser USB flasher and local OTA launcher
 
 This folder is a static browser page that flashes a selected 16 MB, 8 MB or
-4 MB layout of the public **SVE Headless Bridge** ESP32-S3 firmware over USB and
-can store 2.4 GHz Wi-Fi credentials in the board's dedicated `wifi` partition.
+4 MB layout of the public **SVE Headless Bridge** ESP32-S3 firmware over USB,
+can store 2.4 GHz Wi-Fi credentials in the board's dedicated `wifi` partition,
+and links to the bridge's own local OTA page for boards already running 0.11+.
 It is an original implementation; its only third-party runtime component is
 [ESP Web Tools 10.5.2](https://github.com/esphome/esp-web-tools) (Apache-2.0),
 loaded from jsDelivr when the page opens.
@@ -12,7 +13,8 @@ loaded from jsDelivr when the page opens.
 | Path | Purpose |
 |---|---|
 | `index.html`, `style.css`, `icon.png` | Page layout, styling and icon |
-| `app.mjs` | Target selection, form handling, credential validation and fetch interception |
+| `app.mjs` | Target selection, form handling, credential validation, fetch interception and OTA launcher |
+| `ota_url.mjs` | Builds the safe local `http://<host>/ota` launcher URL |
 | `targets.mjs` | Shared 16 MB / 8 MB / 4 MB target metadata for the page and tests |
 | `wifi_blob.mjs` | Wi-Fi config blob encoder and CRC32 (browser + Node) |
 | `manifest_utils.mjs` | Adds the optional Wi-Fi part to the ESP Web Tools manifest |
@@ -47,7 +49,7 @@ is omitted and the board's stored config is left untouched.
 
 Do not open `index.html` directly from disk.
 
-## Using the page
+## Using the page over USB
 
 1. Plug the ESP32-S3 in with a USB **data** cable and close any serial monitor.
 2. Select the module flash size (16 MB, 8 MB or 4 MB). ESP Web Tools detects the
@@ -64,6 +66,22 @@ Keep existing Wi-Fi only preserves a configuration already written to the
 `wifi` partition. Boards upgraded from firmware 0.6 or earlier should enter
 their network once, because those versions kept Wi-Fi in the compiled
 application instead.
+
+## Update over Wi-Fi (OTA)
+
+Firmware 0.11 and newer includes its own update page at `http://<board>/ota`.
+Enter the board hostname or IP in the "Already running 0.11+?" panel and open
+the link in a new tab. The panel is only a launcher: a public HTTPS page cannot
+POST to the bridge's local HTTP `/update` because of mixed-content,
+CORS/Private Network Access and session-token rules.
+
+The bridge's local page fetches the matching release from GitHub Pages,
+requests the inverter installer password to unlock a session, uploads the image
+with `X-SVE-Token`, and polls until the bridge reboots. It updates the ESP32
+application only; the solar inverter and the partition table are untouched.
+Boards older than 0.11 need one USB flash or authenticated `/update` upload
+before the local page exists. See the root README's "Updating over Wi-Fi (OTA)"
+section for the one-time command and limits.
 
 ## Wi-Fi config format
 
@@ -131,10 +149,13 @@ node --test webflash/tests/*.test.mjs
 ```
 
 The firmware host suite also verifies the C++ decoder against the same blob
-format: `bash firmware/tools/run_host_tests.sh`.
+format and the installed-layout target mapping:
+`bash firmware/tools/run_host_tests.sh`. The OTA launcher URL helper has its own
+tests in `tests/ota_url.test.mjs`.
 
 This workspace tested the page logic with Node and static checks only; there
-was no browser/serial/device flash. Validate the first flash on your own board.
+was no browser, serial, device flash or live OTA update. Validate the first
+flash and update on your own board.
 
 ## Credits and license
 

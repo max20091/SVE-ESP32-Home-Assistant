@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>SVE Headless Bridge — USB flasher</title>
-  <meta name="description" content="Flash the SVE Headless Bridge ESP32-S3 firmware and configure 2.4 GHz Wi-Fi from a Chromium browser over USB.">
+  <title>SVE Headless Bridge — USB flasher and Wi-Fi OTA</title>
+  <meta name="description" content="Flash the SVE Headless Bridge ESP32-S3 firmware over USB, configure 2.4 GHz Wi-Fi, or open an existing board's local OTA page.">
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -19,7 +19,7 @@
           <small>ESP32-S3 installer</small>
         </span>
       </a>
-      <span class="badge">Browser flashing</span>
+      <span class="badge">USB + Wi-Fi OTA</span>
     </header>
 
     <main class="layout">
@@ -68,6 +68,33 @@
             </div>
           </li>
         </ol>
+
+        <section class="block ota-block" aria-labelledby="ota-title">
+          <h2 id="ota-title">Already running 0.11+? Update over Wi-Fi</h2>
+          <p>
+            A board that already runs <code>sve-s3 0.11</code> or newer serves its
+            own update page. A public HTTPS page cannot write to a local HTTP board,
+            so this button opens the bridge's local page in a new tab. The local
+            page fetches the matching public release and performs the update.
+          </p>
+          <label class="field-label" for="ota-host">Board hostname or IP address</label>
+          <input class="input ota-host" id="ota-host" type="text" inputmode="url"
+                 autocomplete="off" autocapitalize="none" spellcheck="false"
+                 maxlength="253" value="sve-s3.local"
+                 aria-describedby="ota-help ota-error">
+          <p id="ota-error" class="field-error" role="alert"></p>
+          <div class="block-actions">
+            <a id="ota-link" class="block-link" href="http://sve-s3.local/ota"
+               target="_blank" rel="noopener">Open local OTA page</a>
+          </div>
+          <p id="ota-help" class="fine">
+            The local page needs the inverter installer password and internet access
+            to GitHub Pages. It updates only the ESP32 bridge's application; the
+            solar inverter is untouched. Boards on older firmware need one USB flash
+            or an authenticated <code>/update</code> upload before this button works.
+            Partition-table changes still need USB.
+          </p>
+        </section>
 
         <section class="block" aria-labelledby="erase-title">
           <h2 id="erase-title">Erase or keep settings?</h2>

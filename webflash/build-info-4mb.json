@@ -2,11 +2,11 @@
   "name": "SVE Headless Bridge",
   "target": "4mb",
   "flash_size_bytes": 4194304,
-  "firmware_version": "sve-s3 0.10",
-  "build_stamp": "2027-01-02 00:44:39",
+  "firmware_version": "sve-s3 0.11",
+  "build_stamp": "2027-01-02 01:12:14",
   "chip_family": "ESP32-S3",
-  "firmware_size": 1153040,
-  "firmware_sha256": "7a9dac80517a40a2b169a0010516497172ce34f28ec5ca162e0f804eac5e6ad9",
+  "firmware_size": 1169392,
+  "firmware_sha256": "c8b7fc97cdb7789849b69fa50dcd2eb394821ed2c15cd3cb1ec08f3998f608a2",
   "wifi_partition_offset": 3735552,
   "wifi_partition_size": 16384,
   "wifi_blob_version": 1,
@@ -36,8 +36,8 @@
       "name": "firmware",
       "path": "fw-4mb/firmware.bin",
       "offset": 65536,
-      "size": 1153040,
-      "sha256": "7a9dac80517a40a2b169a0010516497172ce34f28ec5ca162e0f804eac5e6ad9"
+      "size": 1169392,
+      "sha256": "c8b7fc97cdb7789849b69fa50dcd2eb394821ed2c15cd3cb1ec08f3998f608a2"
     }
   ]
 }

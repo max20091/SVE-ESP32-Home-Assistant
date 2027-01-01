@@ -7,6 +7,7 @@
 #include <math.h>
 #include <Update.h>
 #include <esp_system.h>
+#include <esp_partition.h>
 #include <NimBLEDevice.h>
 
 #include "ble_links.h"
@@ -19,6 +20,8 @@
 #include "security_utils.h"
 #include "telemetry.h"
 #include "web_ui.h"
+#include "ota_ui.h"
+#include "ota_target.h"
 #include "demo_fixtures.h"
 #include "wifi_store.h"
 
@@ -53,17 +56,21 @@ const char* kCspHtml =
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     "connect-src 'self'; img-src 'self' data:; base-uri 'none'; "
     "form-action 'none'; frame-ancestors 'none'";
+const char* kCspOtaHtml =
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "connect-src 'self' https://max20091.github.io; img-src 'self' data:; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const char* kCspJson = "default-src 'none'; frame-ancestors 'none'";
 constexpr size_t kMaxAuthHeader = 128;
 bool g_ota_authorized = false;
 
-void addSecurityHeaders(bool html) {
+void addSecurityHeaders(bool html, const char* csp = nullptr) {
   server.sendHeader("Cache-Control", "no-store");
   server.sendHeader("X-Content-Type-Options", "nosniff");
   server.sendHeader("X-Frame-Options", "DENY");
   server.sendHeader("Referrer-Policy", "no-referrer");
   server.sendHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
-  server.sendHeader("Content-Security-Policy", html ? kCspHtml : kCspJson);
+  server.sendHeader("Content-Security-Policy", html ? (csp ? csp : kCspHtml) : kCspJson);
 }
 
 void sendJsonRaw(int code, const char* body) {
@@ -168,9 +175,27 @@ void handleRoot() {
   server.send_P(200, "text/html; charset=utf-8", kWebUi);
 }
 
+// The flash layout is a property of the installed partition table. This keeps
+// the local OTA page aligned with the same package the web flasher serves.
+const char* currentOtaTarget() {
+  const esp_partition_t* p = esp_partition_find_first(
+      ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, nullptr);
+  return p ? ota_target::nameFromSlotSize(p->size) : "unknown";
+}
+
+void handleOtaPage() {
+  addSecurityHeaders(true, kCspOtaHtml);
+  server.send_P(200, "text/html; charset=utf-8", kOtaUi);
+}
+
 void handleInfo() {
-  sendJsonRaw(200,
-              "{\"service\":\"sve-s3-api\",\"headless\":true,\"viewer\":false,\"ui\":true}");
+  JsonDocument doc;
+  doc["service"] = "sve-s3-api";
+  doc["headless"] = true;
+  doc["viewer"] = false;
+  doc["ui"] = true;
+  doc["ota_target"] = currentOtaTarget();
+  sendJsonDoc(200, doc);
 }
 
 
@@ -721,6 +746,7 @@ void web_start(bool recovery) {
     server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
   } else {
     server.on("/", HTTP_GET, handleRoot);
+    server.on("/ota", HTTP_GET, handleOtaPage);
     server.on("/api/info", HTTP_GET, handleInfo);
     server.on("/api/state", HTTP_GET, handleState);
     server.on("/api/scan", HTTP_GET, handleScan);

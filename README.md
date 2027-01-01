@@ -42,7 +42,13 @@ project does **not** implement a separate battery BMS BLE connection.
   [protocol/sve-settings-catalog.json](protocol/sve-settings-catalog.json).
 - **Browser USB flasher**: static page under `webflash/` using ESP Web Tools
   to write the public firmware and an optional 2.4 GHz Wi-Fi config blob into
-  the board's dedicated `wifi` partition.
+  the board's dedicated `wifi` partition. It also links to the local OTA page
+  for boards already running 0.11 or newer.
+- **Local Wi-Fi OTA**: firmware 0.11+ serves a self-contained `/ota` page that
+  fetches the matching public release from GitHub Pages and installs it through
+  the authenticated `/update` endpoint after the inverter installer password is
+  entered. Only the ESP32 application is replaced; partition changes still need
+  USB.
 - **Recovery mode**: after repeated aborted boots the firmware skips BLE, HA
   and weather tasks and starts a minimal Wi-Fi/AP OTA server.
 
@@ -97,7 +103,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.10**. It is built without a display, touch
+The headless firmware is **sve-s3 0.11**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -190,7 +196,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.10` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.11` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -213,6 +219,52 @@ Wi-Fi constraints: 2.4 GHz only, SSID 1..32 UTF-8 bytes, WPA2/WPA3 password
 intercepts the manifest/part fetch, so credentials are sent only to the board.
 See [webflash/README.md](webflash/README.md) for the blob format, hosting and
 regeneration details.
+
+## Updating over Wi-Fi (OTA)
+
+Firmware 0.11 and newer includes its own update page at
+`http://sve-s3.local/ota` (also linked from the dashboard and from the GitHub
+Pages flasher). Open it from a phone or computer on the same LAN, enter the
+inverter installer password to unlock a settings session, and click **Install**.
+The page:
+
+1. reads `ota_target` from `/api/info` so a 16 MB, 8 MB or 4 MB board gets its
+   matching release;
+2. fetches `build-info*.json` and the matching `firmware.bin` from this GitHub
+   Pages site;
+3. checks the downloaded size against the release metadata;
+4. uploads the image to the bridge's `POST /update` with the unlocked session
+   token; and
+5. polls until the bridge reboots with the new version and build.
+
+The bridge's `/ota` page can fetch GitHub Pages because Pages sends
+`Access-Control-Allow-Origin: *`. A page on GitHub Pages itself cannot POST to
+the bridge's local HTTP `/update` (mixed content, CORS/Private Network Access
+and the session token), so the public flasher only launches the local page.
+
+Only the ESP32 application slot is replaced; the solar inverter's firmware is
+not touched. The bridge must be able to reach GitHub Pages, and the inverter
+must be online for the installer password check. Boards older than 0.11 do not
+have `/ota`: update them once over USB or with an authenticated `/update`
+upload, then use the local page for later releases. Partition-table or
+bootloader changes still require USB.
+
+One authenticated upload installs the first OTA-capable release on an older
+16 MB board (use `webflash/fw-8mb/firmware.bin` or `webflash/fw-4mb/firmware.bin`
+for the other layouts):
+
+```bash
+BOARD=http://sve-s3.local
+read -rsp 'Inverter installer password: ' SVE_PW; echo
+export SVE_PW
+TOKEN=$(python3 -c 'import json,os; print(json.dumps({"password": os.environ["SVE_PW"]}))' \
+  | curl -fsS -X POST "$BOARD/api/settings/unlock" \
+      -H 'Content-Type: application/json' --data @- \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+unset SVE_PW
+curl -fsS -H "X-SVE-Token: $TOKEN" \
+  -F firmware=@webflash/fw/firmware.bin "$BOARD/update"
+```
 
 ## Secrets
 
@@ -255,13 +307,18 @@ read-only routes are:
 - `GET /api/state` — full telemetry snapshot: `inverter` fields, the `battery`
   object (SOC/voltage/current/power/temperature), connection and BLE diagnostics,
   firmware version/build, and HA push status.
-- `GET /api/info` — service descriptor and MAC address when available.
+- `GET /api/info` — service descriptor and target flash layout (`ota_target`:
+  `16mb`, `8mb`, `4mb` or `unknown`). The local OTA page uses it to select the
+  matching release.
 - `GET /` — embedded fallback web UI.
+- `GET /ota` — self-contained local firmware update page (firmware 0.11+).
 
 Diagnostic and maintenance routes include `/api/scan`, `/api/ble`,
 `/api/weather`, `/api/ha`, `/api/probe`, `/api/demo`, the settings endpoints
 (`/api/settings/unlock`, `/api/settings`, `/api/settings/write`,
 `/api/settings/lock`), recovery endpoints, and `POST /update` for OTA.
+The local `/ota` page uses `/api/settings/unlock`, `/api/info`, `/api/state`
+and `/update` to install a release.
 `POST /api/ble?inv=1|0` toggles and persists the inverter BLE link without a
 login; `/api/ble` also reports its state. Other privileged routes require
 `X-SVE-Admin` or an unlocked settings session token; public telemetry and
@@ -277,7 +334,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.10` at the time of writing).
+  (`sve-s3 0.11` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -479,12 +536,13 @@ python -m pytest --cov=custom_components.sve_bridge --cov-report=term-missing
 python -m mypy
 ```
 
-The current tree passes **188 firmware host checks**, **17 Node tests** and
+The current tree passes **202 firmware host checks**, **21 Node tests** and
 **73 Home Assistant tests**, with **99.8% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
-Node tests; the page was not exercised in a real browser, no serial port was
-opened and no hardware was flashed in this SVE-only pass. Validate the first
-flash and Wi-Fi join on your own board.
+Node tests; the local `/ota` inline script is syntax-checked and the target/URL
+mapping is unit-tested. No live OTA, browser upload, serial port or hardware
+flash was exercised here. Validate the first flash, Wi-Fi join and OTA update
+on your own board.
 
 ## Known limitations
 
@@ -507,14 +565,19 @@ flash and Wi-Fi join on your own board.
   labels come from the vendor app and may not be independently verified.
 - Some fields remain deliberately undecoded where the vendor app does not
   prove their meaning or scaling (see the protocol notes and `valid_mask`).
+- The local `/ota` page replaces only the application slot and requires a
+  matching public target layout, HTTPS access to GitHub Pages and an online
+  inverter for the password check. Partition-table and bootloader changes still
+  need USB.
 
 ## Security notes
 
 - The firmware, web server and API use plain HTTP on the local network. Tokens,
   the admin password and telemetry are visible to anyone on that LAN. Do not
   expose the board or Home Assistant to the internet.
-- OTA images are gated by the admin header/session but are not
-  cryptographically signed; flash encryption and secure boot are not enabled.
+- OTA images are gated by the admin header/session (the local `/ota` page uses
+  an unlocked installer session) but are not cryptographically signed; flash
+  encryption and secure boot are not enabled.
 - Because the BLE on/off control is unauthenticated on the LAN, anyone who can
   reach the board can pause telemetry until it is turned back on. Other
   maintenance and settings controls remain protected.
