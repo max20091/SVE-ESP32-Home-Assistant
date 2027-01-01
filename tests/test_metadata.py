@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import yaml
@@ -160,3 +161,22 @@ def test_license_files_and_notices_are_present() -> None:
         assert name in license_readme
     for component in ("ESP Web Tools", "lit", "tslib", "pako", "atob-lite"):
         assert component in notices
+
+
+def test_entity_paths_match_firmware_state_keys() -> None:
+    """Every Home Assistant entity reads a key the firmware actually publishes."""
+    source = (ROOT / "firmware" / "src" / "web_api.cpp").read_text(encoding="utf-8")
+    start = source.index("void handleState()")
+    end = source.index("// ---- firmware update", start)
+    body = source[start:end]
+    top = set(re.findall(r'\bdoc\["([^"]+)"\]', body))
+    inverter = set(re.findall(r'\bi\["([^"]+)"\]', body))
+    battery = set(re.findall(r'\bb\["([^"]+)"\]', body))
+    by_root = {"inverter": inverter, "battery": battery}
+    for description in (*SENSOR_DESCRIPTIONS, *BINARY_SENSOR_DESCRIPTIONS):
+        path = description.path
+        if len(path) == 1:
+            assert path[0] in top, description.key
+        else:
+            assert len(path) == 2, description.key
+            assert path[1] in by_root[path[0]], description.key

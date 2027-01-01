@@ -86,11 +86,12 @@ def _sensor(
     state_class: SensorStateClass | None = None,
     diagnostic: bool = False,
     enabled: bool = True,
+    field: str | None = None,
 ) -> SveSensorDescription:
     """Describe one numeric inverter field stored under /api/state.inverter."""
     return SveSensorDescription(
         key=key,
-        path=("inverter", key),
+        path=("inverter", field or key),
         native_unit_of_measurement=unit,
         device_class=device_class,
         state_class=state_class,
@@ -749,6 +750,7 @@ SENSOR_DESCRIPTIONS: tuple[SveSensorDescription, ...] = (
     _sensor(
         "battery_charge_total",
         TF_BATT_TOTAL_ENERGY,
+        field="batt_charge_total",
         unit="kWh",
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -756,6 +758,7 @@ SENSOR_DESCRIPTIONS: tuple[SveSensorDescription, ...] = (
     _sensor(
         "battery_discharge_total",
         TF_BATT_TOTAL_ENERGY,
+        field="batt_discharge_total",
         unit="kWh",
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,

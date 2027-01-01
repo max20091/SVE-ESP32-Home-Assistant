@@ -24,6 +24,7 @@ from custom_components.sve_bridge.const import (
     TF_AC_PHASES,
     TF_BATT_SOC,
     TF_BATT_SOH,
+    TF_BATT_TOTAL_ENERGY,
     TF_BATTERY_COUNT,
     TF_BMS,
     TF_INVERTER_TEMP,
@@ -562,6 +563,32 @@ async def test_new_solar_touch_sensors_decode_api_fields(
     bms_status = registry.async_get("sensor.sve_bms_status")
     assert bms_status is not None
     assert bms_status.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+async def test_battery_energy_totals_use_firmware_keys(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Battery energy totals read the bridge's batt_* state keys."""
+    state = {
+        **STATE,
+        "inverter": {
+            **STATE["inverter"],
+            "valid_mask": STATE["inverter"]["valid_mask"] | TF_BATT_TOTAL_ENERGY,
+            "batt_charge_total": 47.6,
+            "batt_discharge_total": 43.5,
+        },
+    }
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    charge = hass.states.get("sensor.sve_battery_charge_total")
+    discharge = hass.states.get("sensor.sve_battery_discharge_total")
+    assert charge is not None and discharge is not None
+    assert float(charge.state) == pytest.approx(47.6)
+    assert float(discharge.state) == pytest.approx(43.5)
 
 
 async def test_missing_binary_value_becomes_unknown(

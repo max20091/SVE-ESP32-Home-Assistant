@@ -571,7 +571,7 @@ python -m mypy
 ```
 
 The current tree passes **290 firmware host checks**, **21 Node tests** and
-**75 Home Assistant tests**, with **99.82% branch coverage** across the
+**77 Home Assistant tests**, with **99.82% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
 Node tests; the local `/ota` inline script is syntax-checked and the target/URL
 mapping is unit-tested. Live HTTP OTA has been exercised on the reference
