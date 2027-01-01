@@ -70,3 +70,25 @@ test("page exposes the target selector and flash-layout field", () => {
   assert.match(html, /not auto-detected/);
   assert.match(html, /app\.mjs/);
 });
+
+test("16 MB package drops SPIFFS and expands both OTA slots", () => {
+  const data = readFileSync(join(webflashRoot, "fw", "partitions.bin"));
+  const parts = [];
+  for (let offset = 0; offset + 32 <= data.length; offset += 32) {
+    const entry = data.subarray(offset, offset + 32);
+    if (entry[0] !== 0xaa || entry[1] !== 0x50) break;
+    parts.push({
+      name: entry.subarray(12, 28).toString("ascii").replace(/\0.*$/, ""),
+      offset: entry.readUInt32LE(4),
+      size: entry.readUInt32LE(8),
+    });
+  }
+  assert.equal(parts.some((part) => part.name === "spiffs"), false);
+  assert.deepEqual(
+    parts.filter((part) => part.name === "app0" || part.name === "app1"),
+    [
+      { name: "app0", offset: 0x10000, size: 0x7e0000 },
+      { name: "app1", offset: 0x7f0000, size: 0x7e0000 },
+    ],
+  );
+});

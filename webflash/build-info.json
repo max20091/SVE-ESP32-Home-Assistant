@@ -3,10 +3,10 @@
   "target": "16mb",
   "flash_size_bytes": 16777216,
   "firmware_version": "sve-s3 0.9",
-  "build_stamp": "2027-01-01 21:29:49",
+  "build_stamp": "2027-01-01 23:57:57",
   "chip_family": "ESP32-S3",
   "firmware_size": 1153200,
-  "firmware_sha256": "417b8868e8cf51db4ca1f76fb74311f9f1b4db67e618c7d2707f9047e7272d42",
+  "firmware_sha256": "7edd860e6ff54b8eb45d79152e0264130f6f21549f649162c5d4eca1bd0e85a5",
   "wifi_partition_offset": 16580608,
   "wifi_partition_size": 16384,
   "wifi_blob_version": 1,
@@ -23,7 +23,7 @@
       "path": "fw/partitions.bin",
       "offset": 32768,
       "size": 3072,
-      "sha256": "480b7c1f4fbc828c09a1a817b5c089f01e40b07288217f34862564d6c2390080"
+      "sha256": "5a1294518554ace9d1d71e785c1a2fd85b11e2678a8132e9a48fabe83ad18879"
     },
     {
       "name": "boot_app0",
@@ -37,7 +37,7 @@
       "path": "fw/firmware.bin",
       "offset": 65536,
       "size": 1153200,
-      "sha256": "417b8868e8cf51db4ca1f76fb74311f9f1b4db67e618c7d2707f9047e7272d42"
+      "sha256": "7edd860e6ff54b8eb45d79152e0264130f6f21549f649162c5d4eca1bd0e85a5"
     }
   ]
 }

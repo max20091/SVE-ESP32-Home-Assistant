@@ -7,7 +7,7 @@
 // RECOVERY_FAIL_THRESHOLD the app enters a minimal Wi-Fi/AP OTA-only mode that
 // does not start BLE, HA or weather, so a bad image can be replaced over
 // the network. A successful OTA or /api/recovery/clear resets the counter.
-// The default 16 MB layout retains two ~6.25 MB OTA slots; the 4 MB and 8 MB
+// The default 16 MB layout retains two ~7.875 MiB OTA slots; the 4 MB and 8 MB
 // layouts use smaller dual OTA slots. The custom partition tables also carve a
 // small wifi config partition; it stores optional browser-provisioned Wi-Fi
 // credentials without touching NVS.

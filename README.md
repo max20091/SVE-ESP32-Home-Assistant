@@ -152,9 +152,8 @@ version, size, build timestamp and SHA-256 in the target's `build-info`.
 | Partition table | 4 KiB | `0x008000` |
 | NVS | 20 KiB | `0x009000` |
 | OTA data | 8 KiB | `0x00E000` |
-| `ota_0` app | 6.25 MiB | `0x010000` |
-| `ota_1` app | 6.25 MiB | `0x650000` |
-| SPIFFS (unused) | 3.25 MiB | `0xC90000` |
+| `ota_0` app | 7.875 MiB | `0x010000` |
+| `ota_1` app | 7.875 MiB | `0x7F0000` |
 | `wifi` data | 16 KiB | `0xFD0000` |
 | coredump | 64 KiB | `0xFF0000` |
 
@@ -171,9 +170,10 @@ version, size, build timestamp and SHA-256 in the target's `build-info`.
 | `wifi` data | `0x390000` / 16 KiB | `0x790000` / 16 KiB |
 | coredump | `0x394000` / 64 KiB | `0x794000` / 64 KiB |
 
-Both smaller layouts keep two OTA slots and omit the unused SPIFFS partition.
-The 4 MB target uses about 62.8% of its 1.75 MiB app slot; the 8 MB target uses
-about 29.3% of its 3.75 MiB app slot.
+All three layouts keep two OTA slots and omit a SPIFFS/LittleFS partition. The
+16 MB layout gives the former 3.25 MiB SPIFFS space to its OTA slots, making
+each 7.875 MiB. The 4 MB target uses about 62.8% of its 1.75 MiB app slot; the
+8 MB target uses about 29.3% of its 3.75 MiB app slot.
 
 The `wifi` partition stores an optional 112-byte config blob (`SVW1` magic,
 version 1, SSID/password lengths, NUL-terminated fields and a CRC32). The
@@ -477,7 +477,7 @@ python -m pytest --cov=custom_components.sve_bridge --cov-report=term-missing
 python -m mypy
 ```
 
-The current tree passes **188 firmware host checks**, **16 Node tests** and
+The current tree passes **188 firmware host checks**, **17 Node tests** and
 **73 Home Assistant tests**, with **99.8% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
 Node tests; the page was not exercised in a real browser, no serial port was
