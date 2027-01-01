@@ -1,0 +1,56 @@
+# SVE Bridge
+
+Local Home Assistant integration for the **SVE / Senergytec** solar inverter
+and its ESP32-S3 headless bridge firmware.
+
+Home Assistant polls the bridge's read-only `/api/state` endpoint over the LAN
+every 2 seconds. No vendor account, MQTT broker, or Home Assistant long-lived
+access token is required.
+
+## Features
+
+- 31 telemetry sensors: PV1/PV2/total, grid, load, backup/smart/generator power,
+  battery SOC/voltage/current/power/temperature from the inverter, inverter
+  temperature, work mode and energy counters.
+- 4 diagnostic sensors: firmware, build, inverter frames and inverter errors.
+- 2 connectivity binary sensors: inverter and grid.
+- UI config flow with automatic validation and duplicate protection.
+- Reconfigure flow when the bridge's LAN address changes.
+- Availability follows the inverter connection state and each field's
+  `valid_mask`.
+- Read-only telemetry. Inverter setting writes remain on the bridge's own
+  installer page; the integration links to it from the device page.
+- The board's local page can switch the inverter BLE link on or off without a
+  login.
+
+## Requirements
+
+- Home Assistant 2026.9.0 or newer.
+- The headless ESP32-S3 firmware from the same repository.
+- The board and Home Assistant on the same LAN.
+
+## Install
+
+1. Add `https://github.com/max20091/SVE-ESP32-Home-Assistant` to HACS as a
+   custom repository of type **Integration**.
+2. Install **SVE Bridge** and restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration** and choose
+   **SVE Bridge**.
+4. Enter the bridge host (default `sve-s3.local`) and port (default `80`).
+
+See the repository README for firmware prerequisites, the entity list, and
+build/flash instructions.
+
+## Browser installer
+
+The same repository publishes a static browser USB flasher under `webflash/`.
+It flashes the public ESP32-S3 firmware and can write a 2.4 GHz Wi-Fi network
+into the board's dedicated config partition. It runs in desktop Chrome or Edge
+over HTTPS or localhost; see the repository README for steps.
+
+## Credits
+
+Third-party components and full license texts are listed in
+`THIRD_PARTY_NOTICES.md` and `licenses/`. The firmware is built with
+Arduino-ESP32, ESP-IDF, mbedTLS, NimBLE-Arduino and ArduinoJson; the browser
+flasher loads ESP Web Tools (Apache-2.0).

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SVE Headless Bridge — USB flasher</title>
+  <meta name="description" content="Flash the SVE Headless Bridge ESP32-S3 firmware and configure 2.4 GHz Wi-Fi from a Chromium browser over USB.">
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="SVE Headless Bridge">
+        <img src="./icon.png" width="46" height="46" alt="">
+        <span class="brand-text">
+          <strong>SVE Headless Bridge</strong>
+          <small>ESP32-S3 installer</small>
+        </span>
+      </a>
+      <span class="badge">Browser flashing</span>
+    </header>
+
+    <main class="layout">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">USB · ESP32-S3</p>
+        <h1 id="page-title">Flash the firmware and set up Wi-Fi in one pass.</h1>
+        <p class="lead">
+          Use Chrome or Edge on a computer. The page talks directly to the board over
+          USB. Your Wi-Fi password stays in this tab and is written only to the board.
+        </p>
+
+        <ol class="steps">
+          <li>
+            <span class="step-number" aria-hidden="true">1</span>
+            <div>
+              <h2>Connect the board</h2>
+              <p>
+                Plug the ESP32-S3 into a USB port with a data cable. A charge-only
+                cable will not appear as a serial device. Close any serial monitor that
+                is holding the port.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number" aria-hidden="true">2</span>
+            <div>
+              <h2>Choose Wi-Fi</h2>
+              <p>
+                Enter a 2.4 GHz network in the setup panel, or choose <strong>Keep
+                existing Wi-Fi</strong> when updating a board that already has its
+                network stored.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number" aria-hidden="true">3</span>
+            <div>
+              <h2>Install</h2>
+              <p>
+                Click <strong>Install firmware</strong> and pick the board’s serial port.
+                In the installer dialog, leave <strong>Erase device</strong> unchecked to
+                keep saved settings. Check it only when you want a completely clean board.
+              </p>
+            </div>
+          </li>
+        </ol>
+
+        <section class="block" aria-labelledby="erase-title">
+          <h2 id="erase-title">Erase or keep settings?</h2>
+          <p>
+            The installer writes the bootloader, partition table, boot selector and
+            application. Saved settings, including the dedicated Wi-Fi configuration
+            partition, are left alone unless <strong>Erase device</strong> is checked.
+            Installing a new application alone does not erase the board.
+          </p>
+        </section>
+
+        <section class="block" aria-labelledby="package-title">
+          <h2 id="package-title">Firmware package</h2>
+          <dl class="firmware-grid">
+            <div><dt>Version</dt><dd id="fw-version">Loading…</dd></div>
+            <div><dt>Build</dt><dd id="fw-build">Loading…</dd></div>
+            <div><dt>Application image</dt><dd id="fw-size">Loading…</dd></div>
+            <div><dt>Wi-Fi partition</dt><dd id="wifi-offset">Loading…</dd></div>
+          </dl>
+          <p class="fine">
+            The public image contains no owner secrets, Home Assistant token or admin
+            password. Header admin authentication is disabled unless you rebuild with
+            your own <code>secrets.h</code>.
+          </p>
+        </section>
+      </section>
+
+      <aside class="panel" aria-labelledby="setup-title">
+        <div class="panel-head">
+          <p class="eyebrow">Setup</p>
+          <h2 id="setup-title">Wi-Fi and install</h2>
+          <p>Choose what the board should use after it reboots.</p>
+        </div>
+
+        <fieldset class="mode-group">
+          <legend class="sr-only">Wi-Fi mode</legend>
+          <label class="mode-card">
+            <input type="radio" name="wifi-mode" value="wifi" checked>
+            <span>
+              <strong>Enter Wi-Fi</strong>
+              <small>Join a 2.4 GHz network after flashing.</small>
+            </span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="wifi-mode" value="keep">
+            <span>
+              <strong>Keep existing Wi-Fi</strong>
+              <small>Leave the board’s stored configuration untouched.</small>
+            </span>
+          </label>
+        </fieldset>
+
+        <div id="wifi-fields">
+          <label class="field-label" for="ssid">Network name (SSID)</label>
+          <input id="ssid" name="ssid" type="text" class="input" maxlength="32"
+            autocomplete="off" autocapitalize="none" spellcheck="false"
+            placeholder="HomeLab">
+
+          <label class="field-label" for="pass">
+            Password <span class="label-hint">8–63 bytes, WPA2/WPA3</span>
+          </label>
+          <div class="password-wrap">
+            <input id="pass" name="password" type="password" class="input" maxlength="63"
+              autocomplete="off" autocapitalize="none" spellcheck="false"
+              placeholder="Network password">
+            <button id="show-pass" type="button" class="show-button" aria-pressed="false">Show</button>
+          </div>
+          <p class="fine">
+            The ESP32-S3 only supports 2.4 GHz networks. The name and password are
+            validated in this page and written to the board’s dedicated Wi-Fi partition.
+          </p>
+          <p id="wifi-error" class="field-error" role="alert"></p>
+        </div>
+
+        <div id="keep-note" class="keep-note" hidden>
+          <p>
+            No new Wi-Fi data will be written. The board keeps the configuration
+            already stored in its Wi-Fi partition. If it has none, it starts its own
+            setup hotspot <strong>SVE-S3-Headless</strong> at
+            <code>http://192.168.4.1/</code>.
+          </p>
+          <p class="fine">
+            Wi-Fi set by firmware 0.6 or earlier lived in the compiled application,
+            not this partition. Boards coming from those releases should enter their
+            network here now.
+          </p>
+        </div>
+
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <esp-web-install-button id="installer" manifest="manifest.json">
+          <button type="button" slot="activate" id="install-btn" class="install-button" disabled>
+            Loading installer…
+          </button>
+          <span slot="unsupported" class="slot-message">
+            This browser does not expose USB serial. Use desktop Chrome or Edge, or
+            Chrome on Android with a USB adapter.
+          </span>
+          <span slot="not-allowed" class="slot-message">
+            Open this page over HTTPS or localhost to allow USB flashing.
+          </span>
+        </esp-web-install-button>
+
+        <p class="install-hint">
+          The installer asks for the board’s serial port only after you click. It never
+          connects to Home Assistant, the inverter or any account service.
+        </p>
+      </aside>
+    </main>
+
+    <noscript>
+      <p class="notice error">JavaScript is required to prepare the Wi-Fi configuration and run the installer.</p>
+    </noscript>
+
+    <footer class="site-footer">
+      <p>
+        Flashing engine:
+        <a href="https://github.com/esphome/esp-web-tools" target="_blank" rel="noopener noreferrer">ESP Web Tools 10.5.2</a>
+        (Apache-2.0). It is loaded from a CDN when this page opens.
+      </p>
+      <p>Static page · no analytics · no firmware uploaded anywhere.</p>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to SVE Bridge",
+        "description": "Enter the address of the ESP32 board running the SVE headless firmware. The default hostname works when mDNS is available; otherwise enter the board's LAN IP address.",
+        "data": {
+          "host": "Host",
+          "port": "HTTP port"
+        },
+        "data_description": {
+          "host": "Hostname or IP address of the SVE bridge. You can also paste an http:// address.",
+          "port": "HTTP port of the bridge's web server. The firmware default is 80."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure SVE Bridge",
+        "description": "Update the bridge address. The integration verifies that the same device answers before saving.",
+        "data": {
+          "host": "Host",
+          "port": "HTTP port"
+        },
+        "data_description": {
+          "host": "New hostname or IP address of the SVE bridge.",
+          "port": "HTTP port of the bridge's web server."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the SVE bridge. Check that the board is powered and online, and that the host and port are correct.",
+      "invalid_host": "Enter a hostname or IP address (optionally host:port or an http:// address). Do not include a path, query, or credentials.",
+      "invalid_response": "The device answered but did not identify as an SVE headless bridge with a valid state payload.",
+      "missing_identity": "The bridge did not report a stable MAC address or inverter serial. Update the bridge firmware or make sure the inverter is connected, then try again.",
+      "unknown": "Unexpected error while contacting the SVE bridge."
+    },
+    "abort": {
+      "already_configured": "This SVE bridge is already configured."
+    }
+  }
+}

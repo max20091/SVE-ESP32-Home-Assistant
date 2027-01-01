@@ -1,0 +1,5 @@
+# Home Assistant test harness used by tests/test_ha_integration.py.
+# The plugin pins Home Assistant 2026.10.4. Keep habluetooth aligned with
+# that HA release so the test fixtures do not break on a newer resolver pick.
+pytest-homeassistant-custom-component==0.13.375
+habluetooth==7.1.2

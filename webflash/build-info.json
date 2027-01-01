@@ -1,0 +1,41 @@
+{
+  "name": "SVE Headless Bridge",
+  "firmware_version": "sve-s3 0.9",
+  "build_stamp": "2027-01-01 21:29:49",
+  "chip_family": "ESP32-S3",
+  "firmware_size": 1153200,
+  "firmware_sha256": "417b8868e8cf51db4ca1f76fb74311f9f1b4db67e618c7d2707f9047e7272d42",
+  "wifi_partition_offset": 16580608,
+  "wifi_partition_size": 16384,
+  "wifi_blob_version": 1,
+  "parts": [
+    {
+      "name": "bootloader",
+      "path": "fw/bootloader.bin",
+      "offset": 0,
+      "size": 15104,
+      "sha256": "2a71d69b471e20c2bac7fb469f3c6a807b3ebee780e348e5889db0da849ca363"
+    },
+    {
+      "name": "partitions",
+      "path": "fw/partitions.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "480b7c1f4fbc828c09a1a817b5c089f01e40b07288217f34862564d6c2390080"
+    },
+    {
+      "name": "boot_app0",
+      "path": "fw/boot_app0.bin",
+      "offset": 57344,
+      "size": 8192,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+    },
+    {
+      "name": "firmware",
+      "path": "fw/firmware.bin",
+      "offset": 65536,
+      "size": 1153200,
+      "sha256": "417b8868e8cf51db4ca1f76fb74311f9f1b4db67e618c7d2707f9047e7272d42"
+    }
+  ]
+}
