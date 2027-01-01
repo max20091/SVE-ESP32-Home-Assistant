@@ -37,11 +37,13 @@ project does **not** implement a separate battery BMS BLE connection.
   with live telemetry, BLE on/off control and grouped installer settings,
   independent of Home Assistant. The BLE control works without a login and the
   page has no external assets.
-- **Password-protected settings catalog**: 134 settings across 10 groups,
+- **Password-protected settings catalog**: 190 settings across 14 groups,
   exposed only after the inverter installer password is verified server-side.
-  Reads and writes use the inverter's Modbus `0x03`/`0x06` path; writes are
-  host-tested only. The catalog is in
-  [protocol/sve-settings-catalog.json](protocol/sve-settings-catalog.json).
+  This includes the SolarTouch hybrid-menu power-limit/energy-management,
+  reactive-power, peak-shaving and other-hybrid pages, plus a six-slot
+  time-base scheduler editor backed by `/api/scheduler`. Reads and writes use
+  the inverter's Modbus `0x03`/`0x06` path; writes are host-tested only. The
+  catalog is in [protocol/sve-settings-catalog.json](protocol/sve-settings-catalog.json).
 - **Browser USB flasher**: static page under `webflash/` using ESP Web Tools
   to write the public firmware and an optional 2.4 GHz Wi-Fi config blob into
   the board's dedicated `wifi` partition. It also links to the local OTA page
@@ -105,7 +107,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.14**. It is built without a display, touch
+The headless firmware is **sve-s3 0.15**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -198,7 +200,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.14` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.15` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -318,7 +320,8 @@ read-only routes are:
 Diagnostic and maintenance routes include `/api/scan`, `/api/ble`,
 `/api/weather`, `/api/ha`, `/api/probe`, `/api/demo`, the settings endpoints
 (`/api/settings/unlock`, `/api/settings`, `/api/settings/write`,
-`/api/settings/lock`), recovery endpoints, and `POST /update` for OTA.
+`/api/settings/lock`), the scheduler endpoints (`/api/scheduler`,
+`/api/scheduler/write`), recovery endpoints, and `POST /update` for OTA.
 The local `/ota` page uses `/api/settings/unlock`, `/api/info`, `/api/state`
 and `/update` to install a release.
 `POST /api/ble?inv=1|0` toggles and persists the inverter BLE link without a
@@ -336,7 +339,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.14` at the time of writing).
+  (`sve-s3 0.15` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -563,8 +566,8 @@ on your own board.
 
 - The Home Assistant integration is read-only and registers no service
   actions, triggers or conditions. Inverter setting writes use the bridge's own
-  installer page (linked from the device page); the 134-setting catalog is
-  described in [protocol/sve-settings.md](protocol/sve-settings.md).
+  installer page (linked from the device page); the 190-setting catalog and
+  scheduler are described in [protocol/sve-settings.md](protocol/sve-settings.md).
 - The inverter accepts one BLE client at a time. The firmware holds the link
   permanently by default, so the vendor phone app cannot connect while BLE is
   enabled. The local page can switch BLE off or on, and `/api/ble?inv=1|0` does
@@ -575,9 +578,12 @@ on your own board.
   hostname must be added manually.
 - Settings writes use Modbus `0x06` with read-back checks but were not exercised
   on live hardware.
-- The 134-setting catalog is partially readable on the reference inverter
-  model; unsupported rows are shown disabled. Some descriptor units and enum
-  labels come from the vendor app and may not be independently verified.
+- The 190-setting catalog is partially readable on the reference inverter
+  model; unsupported rows are hidden by default and can be revealed with the
+  Show unavailable settings checkbox. Some descriptor units and enum
+  labels come from the vendor app and may not be independently verified. The
+  six-slot time-base scheduler is read/write through the authenticated API and
+  is gated by the inverter's time-based-control switch in the UI.
 - Some fields remain deliberately undecoded where the vendor app does not
   prove their meaning or scaling (see the protocol notes and `valid_mask`).
 - The local `/ota` page replaces only the application slot and requires a

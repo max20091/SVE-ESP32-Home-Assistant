@@ -648,6 +648,38 @@ void handleSettingsLock() {
   sendJsonRaw(200, "{\"ok\":true}");
 }
 
+void handleSchedulerRead() {
+  const String token = server.header("X-SVE-Token");
+  JsonDocument doc;
+  const settings::Result r = settings::readScheduler(token.c_str(), doc);
+  if (r != settings::Result::Ok) { sendSettingsError(r); return; }
+  sendJsonDoc(200, doc);
+}
+
+void handleSchedulerWrite() {
+  const String token = server.header("X-SVE-Token");
+  if (!settings::sessionActive(token.c_str())) {
+    sendSettingsError(settings::Result::Locked);
+    return;
+  }
+  if (!requireJsonContentType()) return;
+  const String body = server.hasArg("plain") ? server.arg("plain") : String();
+  if (!body.length() || body.length() > 1024) {
+    sendJsonRaw(400, "{\"ok\":false,\"error\":\"bad_request\"}");
+    return;
+  }
+  JsonDocument in;
+  const DeserializationError jerr = deserializeJson(in, body);
+  if (jerr) {
+    sendJsonRaw(400, "{\"ok\":false,\"error\":\"bad_request\"}");
+    return;
+  }
+  JsonDocument out;
+  const settings::Result r = settings::writeScheduler(token.c_str(), in, out);
+  if (r != settings::Result::Ok) { sendSettingsError(r); return; }
+  sendJsonDoc(200, out);
+}
+
 void sendHaStatus() {
   const HaPushStatus s = ha_push_status();
   JsonDocument doc;
@@ -841,6 +873,8 @@ void web_start(bool recovery) {
     server.on("/api/settings", HTTP_GET, handleSettingsRead);
     server.on("/api/settings/write", HTTP_POST, handleSettingsWrite);
     server.on("/api/settings/lock", HTTP_POST, handleSettingsLock);
+    server.on("/api/scheduler", HTTP_GET, handleSchedulerRead);
+    server.on("/api/scheduler/write", HTTP_POST, handleSchedulerWrite);
     server.on("/api/recovery", HTTP_GET, handleRecoveryInfo);
     server.on("/api/recovery/arm", HTTP_POST, handleRecoveryArm);
     server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);

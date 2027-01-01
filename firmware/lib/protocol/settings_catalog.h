@@ -18,6 +18,10 @@ enum class Group : uint8_t {
   Grid,
   Protection,
   Parallel,
+  PowerLimit,
+  ReactivePower,
+  PeakShaving,
+  OtherHybrid,
 };
 
 struct Option {
@@ -36,6 +40,12 @@ struct Def {
   const Option* options;
   uint8_t optionCount;
   bool sensitive;
+  uint8_t words;        // 1 for a 16-bit register, 2 for a big-endian u32/i32
+  bool isSigned;        // interpret raw words as a signed integer
+  bool hasMin;
+  float minValue;
+  bool hasMax;
+  float maxValue;
 };
 
 struct Block {
@@ -61,9 +71,12 @@ const Def* find_by_addr(uint16_t addr);
 const char* group_id(Group g);
 const char* group_label(Group g);
 
-// Display value <-> raw 16-bit register value. For Kind::Number the display
-// value is raw / scale (e.g. 51.2 V for a 0.1 V register). For Kind::Time the
-// display value is minutes since midnight; raw is hour*256 + minute.
+// Display value <-> raw register words. For Kind::Number the display value is
+// raw / scale (e.g. 51.2 V for a 0.1 V register); a two-word value is stored
+// high word first. For Kind::Time the display value is minutes since midnight;
+// raw is hour*256 + minute. The single-word wrappers reject multiword defs.
+bool decode_words(const Def& def, const uint16_t* words, double* display);
+bool encode_words(const Def& def, double display, uint16_t* words);
 bool decode_value(const Def& def, uint16_t raw, double* display);
 bool encode_value(const Def& def, double display, uint16_t* raw);
 

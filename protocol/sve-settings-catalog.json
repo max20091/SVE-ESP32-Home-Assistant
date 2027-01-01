@@ -1,7 +1,7 @@
 {
   "generated": "2027-01-01",
   "source": "SVE Tech APK decompiled.js static analysis",
-  "notes": "First-pass catalog. Excludes communication/ASCII, multiword u32 time-power, grid time words and moving-average voltage. Writes remain disabled on the live inverter by owner instruction.",
+  "notes": "Catalog includes the SolarTouch 6.17.9 hybrid-menu power limit, reactive power, peak shaving and other-hybrid settings. The six-slot 0x2600 time-base scheduler is exposed separately via /api/scheduler because each slot is a structured 8-word record. Writes are verified by readback; no live inverter write is performed during testing.",
   "blocks": [
     {
       "start": "0x202F",
@@ -21,7 +21,7 @@
     },
     {
       "start": "0x2186",
-      "words": 1
+      "words": 5
     },
     {
       "start": "0x21B4",
@@ -48,8 +48,28 @@
       "words": 6
     },
     {
+      "start": "0x30B0",
+      "words": 13
+    },
+    {
+      "start": "0x30EE",
+      "words": 10
+    },
+    {
       "start": "0x5000",
       "words": 42
+    },
+    {
+      "start": "0x5030",
+      "words": 2
+    },
+    {
+      "start": "0x5033",
+      "words": 17
+    },
+    {
+      "start": "0x5059",
+      "words": 9
     },
     {
       "start": "0x5101",
@@ -62,6 +82,10 @@
     {
       "start": "0x510E",
       "words": 11
+    },
+    {
+      "start": "0x5121",
+      "words": 1
     }
   ],
   "groups": [
@@ -104,6 +128,22 @@
     {
       "id": "parallel",
       "label": "Parallel"
+    },
+    {
+      "id": "power_limit",
+      "label": "Power limit"
+    },
+    {
+      "id": "reactive_power",
+      "label": "Reactive power"
+    },
+    {
+      "id": "peak_shaving",
+      "label": "Peak shaving"
+    },
+    {
+      "id": "other_hybrid",
+      "label": "Other hybrid"
     }
   ],
   "settings": [
@@ -1253,7 +1293,7 @@
       "label": "Lead-acid battery resistance",
       "kind": "number",
       "scale": 1.0,
-      "unit": "mΩ",
+      "unit": "m\u03a9",
       "group": "battery",
       "descriptor": "BatteryLeadacidResistance",
       "addr": 8527,
@@ -1443,7 +1483,7 @@
       "label": "Battery rate temperature",
       "kind": "number",
       "scale": 1.0,
-      "unit": "°C",
+      "unit": "\u00b0C",
       "group": "battery",
       "descriptor": "BatteryRateTemperature",
       "addr": 8629,
@@ -1461,7 +1501,7 @@
       "label": "Battery temperature compensated capacity",
       "kind": "number",
       "scale": 10.0,
-      "unit": "Ah/°C",
+      "unit": "Ah/\u00b0C",
       "group": "battery",
       "descriptor": "BatteryTemperatureCompensatedCapacity",
       "addr": 8630,
@@ -1479,7 +1519,7 @@
       "label": "Battery temperature compensated voltage",
       "kind": "number",
       "scale": 1.0,
-      "unit": "mV/°C",
+      "unit": "mV/\u00b0C",
       "group": "battery",
       "descriptor": "BatteryTemperatureCompensatedvoltage",
       "addr": 8637,
@@ -2682,7 +2722,7 @@
       "label": "Insulation resistance protection",
       "kind": "number",
       "scale": 1.0,
-      "unit": "kΩ",
+      "unit": "k\u03a9",
       "group": "protection",
       "descriptor": "InsulationResistanceProtection",
       "addr": 20507,
@@ -2858,6 +2898,1187 @@
       "descriptor_evidence": 1391170,
       "source": "descriptor",
       "writable": true
+    },
+    {
+      "id": "power_limit_modbus_address",
+      "label": "Modbus address of energy meter",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12464,
+      "address": "0x30B0",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 1,
+      "max": 247
+    },
+    {
+      "id": "power_limit_meter_type",
+      "label": "Digital Power Meter Type",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12465,
+      "address": "0x30B1",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Unknown"
+        },
+        {
+          "value": 1,
+          "label": "Gavazzi/ET/EM300"
+        },
+        {
+          "value": 2,
+          "label": "CHINT/DTSU666"
+        },
+        {
+          "value": 4,
+          "label": "Lovato/DMG210"
+        },
+        {
+          "value": 6,
+          "label": "Gavazzi/ET/EM100"
+        },
+        {
+          "value": 7,
+          "label": "Kostal/KSEM"
+        },
+        {
+          "value": 8,
+          "label": "CHINT/DDSU666"
+        },
+        {
+          "value": 9,
+          "label": "Gavazzi/EM530DINAV53XS1X"
+        },
+        {
+          "value": 10,
+          "label": "Gavazzi/EM540DINAV53XS1X"
+        }
+      ]
+    },
+    {
+      "id": "power_limit_meter_direction",
+      "label": "Digital meter power direction",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12466,
+      "address": "0x30B2",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "From grid to inverter"
+        },
+        {
+          "value": 1,
+          "label": "From inverter to grid"
+        }
+      ]
+    },
+    {
+      "id": "power_limit_function",
+      "label": "Power limit function",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12467,
+      "address": "0x30B3",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Disable"
+        },
+        {
+          "value": 1,
+          "label": "External device"
+        },
+        {
+          "value": 2,
+          "label": "CT sensor"
+        },
+        {
+          "value": 3,
+          "label": "Digital Power Meter"
+        }
+      ]
+    },
+    {
+      "id": "power_limit_ct_ratio",
+      "label": "Power limit CT ratio",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12468,
+      "address": "0x30B4",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Unknown"
+        },
+        {
+          "value": 1,
+          "label": "1000:1"
+        },
+        {
+          "value": 2,
+          "label": "2000:1"
+        },
+        {
+          "value": 3,
+          "label": "2500:1"
+        },
+        {
+          "value": 4,
+          "label": "3000:1"
+        },
+        {
+          "value": 5,
+          "label": "4000:1"
+        },
+        {
+          "value": 6,
+          "label": "5000:1"
+        },
+        {
+          "value": 7,
+          "label": "6000:1"
+        },
+        {
+          "value": 8,
+          "label": "10000:1"
+        },
+        {
+          "value": 9,
+          "label": "500:1"
+        },
+        {
+          "value": 10,
+          "label": "1250:1"
+        },
+        {
+          "value": 11,
+          "label": "1500:1"
+        }
+      ]
+    },
+    {
+      "id": "power_limit_sensor_position",
+      "label": "Sensor Position",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12469,
+      "address": "0x30B5",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "On Grid"
+        },
+        {
+          "value": 1,
+          "label": "On Load"
+        }
+      ]
+    },
+    {
+      "id": "power_limit_adjustment_period",
+      "label": "Power adjustment period",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "s",
+      "group": "power_limit",
+      "addr": 12470,
+      "address": "0x30B6",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "power_limit_decrease_point",
+      "label": "Start decrease power point",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12471,
+      "address": "0x30B7",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "power_limit_increase_point",
+      "label": "Start increase power point",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12472,
+      "address": "0x30B8",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "power_limit_active_power",
+      "label": "Limitation of the active power to",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12473,
+      "address": "0x30B9",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "words": 2
+    },
+    {
+      "id": "power_limit_abnormal_comm_power",
+      "label": "Power setting with abnormal communication",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "power_limit",
+      "addr": 12475,
+      "address": "0x30BB",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "power_limit_shutdown_at_zero",
+      "label": "Shutdown at 0% power limit",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12476,
+      "address": "0x30BC",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Disable"
+        },
+        {
+          "value": 1,
+          "label": "Enable"
+        }
+      ]
+    },
+    {
+      "id": "generation_limit_control",
+      "label": "Generation limit control",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12526,
+      "address": "0x30EE",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Disable generation power limit"
+        },
+        {
+          "value": 1,
+          "label": "Power limit by soft"
+        },
+        {
+          "value": 2,
+          "label": "Power limit by hard"
+        },
+        {
+          "value": 3,
+          "label": "Power limit by soft and hard"
+        }
+      ]
+    },
+    {
+      "id": "generation_hard_limit_power",
+      "label": "Generation hard limit power",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12527,
+      "address": "0x30EF",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "words": 2
+    },
+    {
+      "id": "generation_soft_limit_power",
+      "label": "Generation soft limit power",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12529,
+      "address": "0x30F1",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "words": 2
+    },
+    {
+      "id": "export_limit_control",
+      "label": "Export limit control",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "power_limit",
+      "addr": 12531,
+      "address": "0x30F3",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Disable exporter power limit"
+        },
+        {
+          "value": 1,
+          "label": "Power limit by soft"
+        },
+        {
+          "value": 2,
+          "label": "Power limit by hard"
+        },
+        {
+          "value": 3,
+          "label": "Power limit by soft and hard"
+        }
+      ]
+    },
+    {
+      "id": "export_hard_limit_power",
+      "label": "Export hard limit power",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12532,
+      "address": "0x30F4",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "words": 2
+    },
+    {
+      "id": "export_soft_limit_power",
+      "label": "Export soft limit power",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "W",
+      "group": "power_limit",
+      "addr": 12534,
+      "address": "0x30F6",
+      "group_label": "Power limit",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "words": 2
+    },
+    {
+      "id": "reactive_power_settling_time",
+      "label": "Reactive power setting time",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "s",
+      "group": "reactive_power",
+      "addr": 20531,
+      "address": "0x5033",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "reactive_power_mode",
+      "label": "Reactive power mode",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20528,
+      "address": "0x5030",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Pure Active power"
+        },
+        {
+          "value": 1,
+          "label": "cos\u03c6"
+        },
+        {
+          "value": 2,
+          "label": "Constant Reactive Power"
+        },
+        {
+          "value": 3,
+          "label": "cos\u03c6(P)"
+        },
+        {
+          "value": 4,
+          "label": "Q(U)"
+        },
+        {
+          "value": 9,
+          "label": "Q(P)"
+        }
+      ]
+    },
+    {
+      "id": "reactive_power_factor",
+      "label": "Power factor cos\u03c6",
+      "kind": "number",
+      "scale": 1000,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20529,
+      "address": "0x5031",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "id": "reactive_power_constant",
+      "label": "Constant Reactive Power",
+      "kind": "number",
+      "scale": 100,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20769,
+      "address": "0x5121",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_cosphi_curve_type",
+      "label": "cos\u03c6(P) Curve Type",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20569,
+      "address": "0x5059",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Type1(< 3.68K)"
+        },
+        {
+          "value": 1,
+          "label": "Type2(>3.68 and< 13.8K)"
+        },
+        {
+          "value": 2,
+          "label": "Type3(> 13.8K)"
+        },
+        {
+          "value": 3,
+          "label": "Type4(Customization)"
+        }
+      ]
+    },
+    {
+      "id": "reactive_power_cosphi_power_node1",
+      "label": "Cos\u03c6(P) power node 1",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20532,
+      "address": "0x5034",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_cosphi_power_node2",
+      "label": "Cos\u03c6(P) power node 2",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20533,
+      "address": "0x5035",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_cosphi_power_node3",
+      "label": "Cos\u03c6(P) power node 3",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20534,
+      "address": "0x5036",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_cosphi_power_node4",
+      "label": "Cos\u03c6(P) power node 4",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20535,
+      "address": "0x5037",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_cosphi_pf_node1",
+      "label": "Cos\u03c6(P) power factor node 1",
+      "kind": "number",
+      "scale": 1000,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20536,
+      "address": "0x5038",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "id": "reactive_power_cosphi_pf_node2",
+      "label": "Cos\u03c6(P) power factor node 2",
+      "kind": "number",
+      "scale": 1000,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20537,
+      "address": "0x5039",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "id": "reactive_power_cosphi_pf_node3",
+      "label": "Cos\u03c6(P) power factor node 3",
+      "kind": "number",
+      "scale": 1000,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20538,
+      "address": "0x503A",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "id": "reactive_power_cosphi_pf_node4",
+      "label": "Cos\u03c6(P) power factor node 4",
+      "kind": "number",
+      "scale": 1000,
+      "unit": "",
+      "group": "reactive_power",
+      "addr": 20539,
+      "address": "0x503B",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "id": "reactive_power_qu_voltage_node1",
+      "label": "Q(U) voltage node 1",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20540,
+      "address": "0x503C",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_voltage_node2",
+      "label": "Q(U) voltage node 2",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20541,
+      "address": "0x503D",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_voltage_node3",
+      "label": "Q(U) voltage node 3",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20542,
+      "address": "0x503E",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_voltage_node4",
+      "label": "Q(U) voltage node 4",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20543,
+      "address": "0x503F",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_reactive_node1",
+      "label": "Q(U) reactive power node 1",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20544,
+      "address": "0x5040",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_reactive_node2",
+      "label": "Q(U) reactive power node 2",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20545,
+      "address": "0x5041",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_reactive_node3",
+      "label": "Q(U) reactive power node 3",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20546,
+      "address": "0x5042",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qu_reactive_node4",
+      "label": "Q(U) reactive power node 4",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20547,
+      "address": "0x5043",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_active_node1",
+      "label": "Q(P) active power node 1",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20570,
+      "address": "0x505A",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_active_node2",
+      "label": "Q(P) active power node 2",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20571,
+      "address": "0x505B",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_active_node3",
+      "label": "Q(P) active power node 3",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20572,
+      "address": "0x505C",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_active_node4",
+      "label": "Q(P) active power node 4",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20573,
+      "address": "0x505D",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_reactive_node1",
+      "label": "Q(P) reactive power node 1",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20574,
+      "address": "0x505E",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_reactive_node2",
+      "label": "Q(P) reactive power node 2",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20575,
+      "address": "0x505F",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_reactive_node3",
+      "label": "Q(P) reactive power node 3",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20576,
+      "address": "0x5060",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "reactive_power_qp_reactive_node4",
+      "label": "Q(P) reactive power node 4",
+      "kind": "number",
+      "scale": 10,
+      "unit": "%",
+      "group": "reactive_power",
+      "addr": 20577,
+      "address": "0x5061",
+      "group_label": "Reactive power",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "signed": true,
+      "min": -100,
+      "max": 100
+    },
+    {
+      "id": "grid_peak_shaving_enable",
+      "label": "Grid peak shaving function",
+      "kind": "bool",
+      "scale": 1.0,
+      "unit": "",
+      "group": "peak_shaving",
+      "addr": 8583,
+      "address": "0x2187",
+      "group_label": "Peak shaving",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 0,
+          "label": "Off"
+        }
+      ]
+    },
+    {
+      "id": "grid_peak_shaving_hesitation_time",
+      "label": "Grid peak shaving hesitation time",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "s",
+      "group": "peak_shaving",
+      "addr": 8584,
+      "address": "0x2188",
+      "group_label": "Peak shaving",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "grid_peak_shaving_discharge_time",
+      "label": "Grid peak shaving battery discharge time",
+      "kind": "number",
+      "scale": 1.0,
+      "unit": "s",
+      "group": "peak_shaving",
+      "addr": 8585,
+      "address": "0x2189",
+      "group_label": "Peak shaving",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true
+    },
+    {
+      "id": "generator_peak_shaving_enable",
+      "label": "Gen Peak shaving function",
+      "kind": "bool",
+      "scale": 1.0,
+      "unit": "",
+      "group": "peak_shaving",
+      "addr": 8586,
+      "address": "0x218A",
+      "group_label": "Peak shaving",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 0,
+          "label": "Off"
+        }
+      ]
+    },
+    {
+      "id": "buzzer_enable",
+      "label": "Buzzer ON",
+      "kind": "bool",
+      "scale": 1.0,
+      "unit": "",
+      "group": "other_hybrid",
+      "addr": 8512,
+      "address": "0x2140",
+      "group_label": "Other hybrid",
+      "sensitive": false,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 0,
+          "label": "Off"
+        }
+      ]
+    },
+    {
+      "id": "parallel_mode",
+      "label": "Parallel Mode",
+      "kind": "bool",
+      "scale": 1.0,
+      "unit": "",
+      "group": "other_hybrid",
+      "addr": 8515,
+      "address": "0x2143",
+      "group_label": "Other hybrid",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 0,
+          "label": "Off"
+        }
+      ]
+    },
+    {
+      "id": "parallel_battery_connection_type",
+      "label": "Parallel System Battery Connect Type",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "other_hybrid",
+      "addr": 8525,
+      "address": "0x214D",
+      "group_label": "Other hybrid",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Battery Connect parallel"
+        },
+        {
+          "value": 1,
+          "label": "Battery Connect independence"
+        }
+      ]
+    },
+    {
+      "id": "ac_coupling_enable",
+      "label": "AC coupling function",
+      "kind": "bool",
+      "scale": 1.0,
+      "unit": "",
+      "group": "other_hybrid",
+      "addr": 8537,
+      "address": "0x2159",
+      "group_label": "Other hybrid",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 0,
+          "label": "Off"
+        }
+      ]
+    },
+    {
+      "id": "ac_coupling_rs485_device",
+      "label": "RS485 device (Hybrid)",
+      "kind": "enum",
+      "scale": 1.0,
+      "unit": "",
+      "group": "other_hybrid",
+      "addr": 8538,
+      "address": "0x215A",
+      "group_label": "Other hybrid",
+      "sensitive": true,
+      "source": "solartouch-6.17.9 hybrid menu",
+      "writable": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "Slave(default)"
+        },
+        {
+          "value": 1,
+          "label": "CHINT/DDSU666"
+        },
+        {
+          "value": 2,
+          "label": "CHINT/DTSU666"
+        },
+        {
+          "value": 3,
+          "label": "String inverter"
+        },
+        {
+          "value": 4,
+          "label": "Eastron/SDM630"
+        },
+        {
+          "value": 5,
+          "label": "Gavazzi/ET/EM300"
+        },
+        {
+          "value": 6,
+          "label": "Gavazzi/ET/EM100"
+        },
+        {
+          "value": 7,
+          "label": "Acrel/ACR10R-DxxTE"
+        },
+        {
+          "value": 8,
+          "label": "Acrel/ACR10R-DxxTE4"
+        },
+        {
+          "value": 9,
+          "label": "Eastron/SDM120/230-Modbus"
+        },
+        {
+          "value": 10,
+          "label": "Eastron/SEM3_WL-Modbus"
+        }
+      ]
     }
   ],
   "skipped": [

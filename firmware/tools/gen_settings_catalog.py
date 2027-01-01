@@ -12,7 +12,9 @@ GROUP = {
     'main': 'Group::Main', 'time_of_use': 'Group::TimeOfUse', 'battery': 'Group::Battery',
     'backup': 'Group::Backup', 'generator': 'Group::Generator', 'smart_load': 'Group::SmartLoad',
     'inverter': 'Group::Inverter', 'grid': 'Group::Grid', 'protection': 'Group::Protection',
-    'parallel': 'Group::Parallel',
+    'parallel': 'Group::Parallel', 'power_limit': 'Group::PowerLimit',
+    'reactive_power': 'Group::ReactivePower', 'peak_shaving': 'Group::PeakShaving',
+    'other_hybrid': 'Group::OtherHybrid',
 }
 
 def cstr(s):
@@ -66,11 +68,24 @@ def main():
         kind = KIND[d['kind']]
         group = GROUP[d['group']]
         name, count = opts.get(d['id'], ('nullptr', 0))
-        opt_expr = name
-        lines.append('    { %s, %s, 0x%04X, %s, %s, %s, %s, %s, %du, %s },' % (
+        words = int(d.get('words', 1))
+        if d['kind'] != 'number' and words != 1:
+            raise ValueError('only number settings may be multiword: ' + d['id'])
+        if words not in (1, 2):
+            raise ValueError('unsupported word count for ' + d['id'])
+        min_value = d.get('min')
+        max_value = d.get('max')
+        has_min = min_value is not None
+        has_max = max_value is not None
+        lines.append('    { %s, %s, 0x%04X, %s, %s, %s, %s, %s, %du, %s, %du, %s, %s, %s, %s, %s },' % (
             cstr(d['id']), cstr(d['label']), int(d['addr'], 16) if isinstance(d['addr'], str) else int(d['addr']),
-            kind, group, scale_literal(d.get('scale', 1)), cstr(d.get('unit', '')), opt_expr,
-            int(count), 'true' if d.get('sensitive') else 'false'))
+            kind, group, scale_literal(d.get('scale', 1)), cstr(d.get('unit', '')), name,
+            int(count), 'true' if d.get('sensitive') else 'false', words,
+            'true' if d.get('signed') else 'false',
+            'true' if has_min else 'false',
+            scale_literal(min_value if has_min else 0),
+            'true' if has_max else 'false',
+            scale_literal(max_value if has_max else 0)))
     lines.append('};')
     lines.append('const size_t kDefCount = sizeof(kDefs) / sizeof(kDefs[0]);')
     lines.append('')

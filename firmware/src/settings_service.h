@@ -43,6 +43,16 @@ Result read(const char* token, JsonDocument& doc);
 // and verifies the raw register. readback receives the display value.
 Result write(const char* token, const char* id, double value, double* readback = nullptr);
 
+// Reads the six-slot 0x2600 time-base scheduler plus the battery capacity mode
+// (0x2124) and time-based-control switch (0x214C). Slots that cannot be
+// decoded are returned with available=false so the UI can reject edits.
+Result readScheduler(const char* token, JsonDocument& doc);
+
+// Applies a partial slot update from request ({"slot":1,...}) and verifies it
+// by reading the 0x2600 block back. Only changed words are written. The
+// response contains {ok:true, slots:[updated_slot]}.
+Result writeScheduler(const char* token, JsonDocument& request, JsonDocument& response);
+
 const char* errorName(Result r);
 
 }  // namespace settings
