@@ -16,6 +16,12 @@ struct BleStatus {
   uint32_t inv_poll_ms = 0;         // last request-to-reply time
   uint32_t inv_cmd_ok = 0, inv_cmd_fail = 0;   // one-shot read/write commands
   char inv_cmd_last[64] = {0};      // outcome of the newest command
+  // Manual inverter selection (persisted in NVS). The bridge still has only
+  // one BLE link at a time; manual mode just pins which address it may use.
+  bool manual_selected = false;
+  char selected_addr[18] = {0};
+  uint8_t selected_addr_type = 0;
+  uint8_t inv_addr_type = 0;         // address type of the currently bound link
 };
 
 // One advertisement seen by the last scan (for /api/scan and serial logs).
@@ -23,11 +29,24 @@ struct BleDeviceInfo {
   char addr[18];
   char name[24];
   int16_t rssi;
+  uint8_t addr_type;
   bool adv_inverter;  // advertises FF10/FF11 or name matches the SVE app pattern
 };
 
 // Copies up to `max` entries from the most recent scan; returns the count.
 int ble_scan_snapshot(BleDeviceInfo* out, int max);
+
+// Manual inverter selection. Selection changes are applied by the BLE task at
+// its next safe point: the current link is dropped before the new address is
+// tried, so the bridge never holds two inverter connections. The BLE task also
+// persists the choice in NVS; selecting automatic clears the stored address.
+bool ble_select_inverter(const char* addr, uint8_t addr_type);
+bool ble_select_auto();
+
+// On-demand picker scan, executed by the BLE task even while a link is up.
+// State: 0 idle, 1 queued, 2 running, 3 done, 4 failed.
+bool ble_picker_scan_start();
+int ble_picker_scan_state();
 
 // Millis() of the last successful inverter frame (0 = never), for UI staleness.
 uint32_t ble_inverter_last_ms();

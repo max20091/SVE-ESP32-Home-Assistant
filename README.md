@@ -34,9 +34,15 @@ project does **not** implement a separate battery BMS BLE connection.
   Home Assistant's REST state API and pulls weather/forecast data. Enabled only
   when a local `SECRET_HA_TOKEN` is compiled in.
 - **Local fallback web UI**: `/` serves a self-contained mobile-friendly page
-  with live telemetry, BLE on/off control and grouped installer settings,
-  independent of Home Assistant. The BLE control works without a login and the
-  page has no external assets.
+  with live telemetry, BLE on/off control, a manual inverter picker and grouped
+  installer settings, independent of Home Assistant. The BLE control and picker
+  work without a login and the page has no external assets.
+- **Manual inverter picker, one active link**: the local page scans for nearby
+  SVE/Senergy inverters and can pin one by BLE address. The choice is stored in
+  NVS across reboots. Automatic mode keeps the original first-inverter
+  discovery; manual mode retries only the pinned address and never falls back to
+  another unit. The bridge holds exactly one inverter BLE connection at a time
+  either way.
 - **Password-protected settings catalog**: 190 settings across 14 groups,
   exposed only after the inverter installer password is verified server-side.
   This includes the SolarTouch hybrid-menu power-limit/energy-management,
@@ -107,7 +113,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.15**. It is built without a display, touch
+The headless firmware is **sve-s3 0.16**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -200,7 +206,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.15` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.16` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -310,7 +316,9 @@ read-only routes are:
 
 - `GET /api/state` — full telemetry snapshot: `inverter` fields, the `battery`
   object (SOC/SOH/voltage/current/power/temperature), connection and BLE diagnostics,
-  firmware version/build, and HA push status.
+  firmware version/build, and HA push status. The current BLE target is reported
+  as `inv_addr`; `inv_manual`, `inv_selected_addr` and `inv_selected_type`
+  describe the persisted picker choice.
 - `GET /api/info` — service descriptor and target flash layout (`ota_target`:
   `16mb`, `8mb`, `4mb` or `unknown`). The local OTA page uses it to select the
   matching release.
@@ -325,7 +333,14 @@ Diagnostic and maintenance routes include `/api/scan`, `/api/ble`,
 The local `/ota` page uses `/api/settings/unlock`, `/api/info`, `/api/state`
 and `/update` to install a release.
 `POST /api/ble?inv=1|0` toggles and persists the inverter BLE link without a
-login; `/api/ble` also reports its state. Other privileged routes require
+login; `/api/ble` also reports its state. The manual picker uses three open
+LAN routes that only change the bridge's link target and never write inverter
+registers: `GET /api/inverter` reports the mode and connected address,
+`POST /api/inverter/scan` runs a five-second BLE scan and returns only
+SVE-like advertisements plus the currently connected inverter, and
+`POST /api/inverter/select` accepts `{"addr":"AA:BB:CC:DD:EE:FF","type":0}`
+or `{"auto":true}`. The two POST routes require
+`Content-Type: application/json`. Other privileged routes require
 `X-SVE-Admin` or an unlocked settings session token; public telemetry and
 `/api/info` do not.
 
@@ -339,7 +354,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.15` at the time of writing).
+  (`sve-s3 0.16` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -568,10 +583,13 @@ on your own board.
   actions, triggers or conditions. Inverter setting writes use the bridge's own
   installer page (linked from the device page); the 190-setting catalog and
   scheduler are described in [protocol/sve-settings.md](protocol/sve-settings.md).
-- The inverter accepts one BLE client at a time. The firmware holds the link
-  permanently by default, so the vendor phone app cannot connect while BLE is
-  enabled. The local page can switch BLE off or on, and `/api/ble?inv=1|0` does
-  the same without a login.
+- The inverter accepts one BLE client at a time, and the bridge holds exactly
+  one inverter link. It holds that link permanently by default, so the vendor
+  phone app cannot connect while BLE is enabled. The local page can switch BLE
+  off or on (`/api/ble?inv=1|0` does the same without a login) and can pin one
+  inverter by BLE address for automatic reconnect across reboots. With two
+  inverters in range, switch the picker target explicitly; the bridge will not
+  connect to both or fall back to the other one while a manual pin is active.
 - Battery values are read from the inverter's battery registers; no separate
   battery BMS connection is implemented.
 - mDNS discovery matches hostnames starting with `sve-s3`; a board with a custom

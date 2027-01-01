@@ -217,6 +217,9 @@ void handleState() {
   doc["build"] = FW_BUILD_STAMP;
   doc["inv_attempts"] = s.inv_attempts;
   doc["inv_addr"] = s.inv_name;
+  doc["inv_manual"] = s.manual_selected;
+  doc["inv_selected_addr"] = s.selected_addr;
+  doc["inv_selected_type"] = s.selected_addr_type;
   doc["inv_ble_enabled"] = ble_inverter_enabled();
   doc["inv_burst"] = ble_inverter_burst();
   doc["inv_mtu"] = s.inv_mtu;
@@ -748,10 +751,135 @@ void handleScan() {
     o["addr"] = d[i].addr;
     o["name"] = d[i].name;
     o["rssi"] = d[i].rssi;
+    o["type"] = d[i].addr_type;
     o["adv_inverter"] = d[i].adv_inverter;
   }
   doc["count"] = n;
   sendJsonDoc(200, doc);
+}
+
+// ---- manual inverter picker ------------------------------------------------
+// These routes change only which inverter the bridge tries to link. They never
+// write an inverter register. The picker scan is limited to SVE-looking
+// advertisements (and the currently connected inverter) so it does not expose
+// every nearby BLE device the way the privileged /api/scan diagnostic does.
+void sendInverterSelection(bool pending = false) {
+  const BleStatus s = ble_status();
+  JsonDocument doc;
+  doc["ok"] = true;
+  doc["pending"] = pending;
+  doc["ble_enabled"] = ble_inverter_enabled();
+  doc["manual"] = s.manual_selected;
+  doc["selected_addr"] = s.manual_selected ? s.selected_addr : "";
+  doc["selected_type"] = s.manual_selected ? s.selected_addr_type : 0;
+  doc["connected"] = s.inv_connected;
+  doc["connected_addr"] = s.inv_connected ? s.inv_name : "";
+  doc["connected_type"] = s.inv_connected ? s.inv_addr_type : 0;
+  doc["scan_state"] = ble_picker_scan_state();
+  sendJsonDoc(200, doc);
+}
+
+void handleInverterStatus() { sendInverterSelection(); }
+
+void handleInverterScan() {
+  if (!requireJsonContentType()) return;
+  ble_picker_scan_start();
+  // The BLE task runs the scan; wait for its result so one request gives the
+  // page a complete list. A running discovery exits early for this request.
+  for (int i = 0; i < 220; ++i) {
+    const int st = ble_picker_scan_state();
+    if (st == 3 || st == 4) break;
+    delay(100);
+  }
+  const int st = ble_picker_scan_state();
+  if (st != 3) {
+    sendJsonRaw(st == 4 ? 502 : 504,
+                st == 4 ? "{\"ok\":false,\"error\":\"scan_failed\"}"
+                        : "{\"ok\":false,\"error\":\"scan_timeout\"}");
+    return;
+  }
+  BleDeviceInfo d[16];
+  const int n = ble_scan_snapshot(d, 16);
+  const BleStatus s = ble_status();
+  JsonDocument doc;
+  doc["ok"] = true;
+  JsonArray arr = doc["devices"].to<JsonArray>();
+  bool current_seen = false;
+  for (int i = 0; i < n; ++i) {
+    if (!d[i].adv_inverter) continue;
+    if (s.inv_connected && strcmp(d[i].addr, s.inv_name) == 0) current_seen = true;
+    JsonObject o = arr.add<JsonObject>();
+    o["addr"] = d[i].addr;
+    o["name"] = d[i].name;
+    o["rssi"] = d[i].rssi;
+    o["type"] = d[i].addr_type;
+    o["adv_inverter"] = true;
+  }
+  // A connected inverter usually stops advertising, so include it explicitly:
+  // this lets the user pin the inverter that is already live.
+  if (s.inv_connected && s.inv_name[0] && !current_seen) {
+    JsonObject o = arr.add<JsonObject>();
+    o["addr"] = s.inv_name;
+    o["name"] = "Connected inverter";
+    o["rssi"] = s.inv_rssi;
+    o["type"] = s.inv_addr_type;
+    o["adv_inverter"] = true;
+  }
+  doc["count"] = arr.size();
+  sendJsonDoc(200, doc);
+}
+
+void handleInverterSelect() {
+  if (!requireJsonContentType()) return;
+  const String body = server.hasArg("plain") ? server.arg("plain") : String();
+  if (!body.length() || body.length() > 256) {
+    sendJsonRaw(400, "{\"ok\":false,\"error\":\"bad_request\"}");
+    return;
+  }
+  JsonDocument in;
+  if (deserializeJson(in, body)) {
+    sendJsonRaw(400, "{\"ok\":false,\"error\":\"bad_request\"}");
+    return;
+  }
+  JsonObject obj = in.as<JsonObject>();
+  const bool auto_select = obj["auto"].is<bool>() && obj["auto"].as<bool>();
+  char addr[18] = {0};
+  if (!auto_select) {
+    if (!obj["addr"].is<const char*>() || !obj["type"].is<int>()) {
+      sendJsonRaw(400, "{\"ok\":false,\"error\":\"addr_type_required\"}");
+      return;
+    }
+    const int type = obj["type"].as<int>();
+    const char* a = obj["addr"].as<const char*>();
+    if (type < 0 || type > 3 || !a || !sve_security::valid_mac_address(a)) {
+      sendJsonRaw(400, "{\"ok\":false,\"error\":\"invalid_addr_or_type\"}");
+      return;
+    }
+    snprintf(addr, sizeof addr, "%s", a);
+    if (!ble_select_inverter(addr, (uint8_t)type)) {
+      sendJsonRaw(503, "{\"ok\":false,\"error\":\"busy\"}");
+      return;
+    }
+  } else if (!ble_select_auto()) {
+    sendJsonRaw(503, "{\"ok\":false,\"error\":\"busy\"}");
+    return;
+  }
+  // The BLE task normally applies this within milliseconds; wait briefly so the
+  // response usually reports the already-applied state.
+  for (int i = 0; i < 40; ++i) {
+    const BleStatus s = ble_status();
+    if (auto_select) {
+      if (!s.manual_selected) break;
+    } else if (s.manual_selected && strcmp(s.selected_addr, addr) == 0) {
+      break;
+    }
+    delay(50);
+  }
+  const BleStatus s = ble_status();
+  const bool applied = auto_select
+      ? !s.manual_selected
+      : (s.manual_selected && strcmp(s.selected_addr, addr) == 0);
+  sendInverterSelection(!applied);
 }
 
 void handleRecoveryRoot() {
@@ -859,6 +987,9 @@ void web_start(bool recovery) {
     server.on("/api/info", HTTP_GET, handleInfo);
     server.on("/api/state", HTTP_GET, handleState);
     server.on("/api/scan", HTTP_GET, handleScan);
+    server.on("/api/inverter", HTTP_GET, handleInverterStatus);
+    server.on("/api/inverter/scan", HTTP_POST, handleInverterScan);
+    server.on("/api/inverter/select", HTTP_POST, handleInverterSelect);
     server.on("/api/demo", HTTP_GET, handleDemo);
     server.on("/api/demo", HTTP_POST, handleDemoSet);
     server.on("/api/ble", HTTP_GET, handleBleStatus);

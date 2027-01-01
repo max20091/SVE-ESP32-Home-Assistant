@@ -10,10 +10,12 @@
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 #include <string.h>
 
 #include "../lib/protocol/inverter.h"
 #include "../lib/protocol/modbus.h"
+#include "../lib/protocol/security_utils.h"
 #include "config.h"
 
 extern "C" {
@@ -61,6 +63,9 @@ constexpr uint32_t kInvBlockGapMs = 0;
 constexpr uint16_t kConnIntervalMin = 6;
 constexpr uint16_t kConnIntervalMax = 12;
 constexpr uint16_t kConnTimeout = 400;   // 4 s supervision timeout
+// Shorter than the initial discovery window: the picker can scan while a link
+// is connected and must not stall the poll loop for long.
+constexpr uint32_t kPickerScanWindowS = 5;
 
 SemaphoreHandle_t g_mtx;
 bool g_inv_enabled = INVERTER_BLE_ENABLE != 0;
@@ -73,6 +78,18 @@ BleDeviceInfo g_scan[16];
 int g_scan_n = 0;
 Telemetry g_tel;
 BleStatus g_st;
+volatile int g_pick_scan_state = 0;   // 0 idle, 1 queued, 2 running, 3 done, 4 failed
+
+// Manual selection requests are written by the web task and applied by the BLE
+// task. Keeping the mailbox small avoids touching g_inv from two tasks.
+SemaphoreHandle_t g_sel_mtx = nullptr;
+struct SelectionReq {
+  bool pending = false;
+  bool clear = false;
+  char addr[18] = {0};
+  uint8_t addr_type = 0;
+};
+SelectionReq g_sel;
 
 // ---- receive state ----
 modbus::Assembler g_asm;
@@ -176,6 +193,11 @@ void drop(Link& L) {
   L.connected = false;
   L.fail_count = 0;
   L.next_try = millis() + LINK_BACKOFF_MS;
+  g_st.inv_connected = false;
+  g_st.inv_name[0] = 0;
+  g_st.inv_mtu = 0;
+  g_st.inv_conn_interval = 0;
+  g_st.inv_addr_type = 0;
 }
 
 // Connects to `addr`, checks the profile, subscribes, and binds. Returns true on
@@ -218,6 +240,7 @@ bool bind(Link& L, NimBLEAddress addr) {
   snprintf(L.addr_str, sizeof L.addr_str, "%s", addr.toString().c_str());
   L.addr_type = addr.getType();
   L.have_addr = true;
+  g_st.inv_addr_type = L.addr_type;
   L.next_poll = millis();
   L.connected_since = millis();
   // New inverter link: read base info once, then the three data blocks.
@@ -241,6 +264,35 @@ bool try_cached(Link& L) {
   return bind(L, NimBLEAddress(std::string(L.addr_str), L.addr_type));
 }
 
+// Record what a scan saw, so /api/scan and the picker show exactly what the
+// board sees. A picker scan only updates the target RSSI when the target is the
+// selected/bound inverter; discovery keeps the historical any-inverter update.
+int record_scan_results(NimBLEScanResults& res, bool update_target_rssi) {
+  const int n = res.getCount();
+  g_scan_n = 0;
+  for (int i = 0; i < n && g_scan_n < 16; ++i) {
+    NimBLEAdvertisedDevice d = res.getDevice(i);
+    BleDeviceInfo& e = g_scan[g_scan_n];
+    snprintf(e.addr, sizeof e.addr, "%s", d.getAddress().toString().c_str());
+    snprintf(e.name, sizeof e.name, "%s", d.haveName() ? d.getName().c_str() : "");
+    e.rssi = (int16_t)d.getRSSI();
+    e.addr_type = d.getAddress().getType();
+    e.adv_inverter = adv_is_inverter(d);
+    const bool target =
+        (g_inv.have_addr && strcmp(g_inv.addr_str, e.addr) == 0) ||
+        (g_st.manual_selected && strcmp(g_st.selected_addr, e.addr) == 0);
+    // Remember how strong the target is: "not connecting" is useless without it.
+    if (e.adv_inverter && (update_target_rssi || target)) {
+      g_st.inv_rssi = (int8_t)d.getRSSI();
+      g_st.inv_seen_ms = millis();
+    }
+    Serial.printf("BLE:   %s rssi=%d name='%s'%s\n", e.addr, (int)e.rssi, e.name,
+                  e.adv_inverter ? " [inv-adv]" : "");
+    ++g_scan_n;
+  }
+  return n;
+}
+
 // One scan, then probe candidates until the inverter is bound. Devices that
 // advertise the service UUID or an SVE name are tried first; unnamed strangers
 // last (bounded), so a nearby phone/watch cannot eat the whole cycle.
@@ -249,24 +301,8 @@ void discover() {
   scan->setActiveScan(true);
   scan->start(SCAN_WINDOW_S, false);
   NimBLEScanResults res = scan->getResults();
-  const int n = res.getCount();
+  const int n = record_scan_results(res, true);
   Serial.printf("BLE: scan %d devices (inv=%d)\n", n, (int)g_inv.connected);
-
-  // Record what we saw, so /api/scan shows exactly what the board sees.
-  g_scan_n = 0;
-  for (int i = 0; i < n && g_scan_n < 16; ++i) {
-    NimBLEAdvertisedDevice d = res.getDevice(i);
-    BleDeviceInfo& e = g_scan[g_scan_n];
-    snprintf(e.addr, sizeof e.addr, "%s", d.getAddress().toString().c_str());
-    snprintf(e.name, sizeof e.name, "%s", d.haveName() ? d.getName().c_str() : "");
-    e.rssi = (int16_t)d.getRSSI();
-    e.adv_inverter = adv_is_inverter(d);
-    // Remember how strong the target is: "not connecting" is useless without it.
-    if (e.adv_inverter) { g_st.inv_rssi = (int8_t)d.getRSSI(); g_st.inv_seen_ms = millis(); }
-    Serial.printf("BLE:   %s rssi=%d name='%s'%s\n", e.addr, (int)e.rssi, e.name,
-                  e.adv_inverter ? " [inv-adv]" : "");
-    ++g_scan_n;
-  }
 
   auto same_as_bound = [](const Link& L, const std::string& as) {
     return L.have_addr && strcmp(L.addr_str, as.c_str()) == 0;
@@ -281,6 +317,7 @@ void discover() {
 
   // pass 1: advertises the service UUID or an SVE inverter name (high confidence)
   for (int i = 0; i < n && !g_inv.connected; ++i) {
+    if (g_pick_scan_state == 1) break;   // let a user-requested scan run first
     NimBLEAdvertisedDevice d = res.getDevice(i);
     if (adv_is_inverter(d)) try_inv(d);
   }
@@ -296,6 +333,7 @@ void discover() {
       }
   int tried = 0;
   for (int k = 0; k < m && !g_inv.connected && tried < 8; ++k) {
+    if (g_pick_scan_state == 1) break;
     NimBLEAdvertisedDevice d = res.getDevice(order[k]);
     const std::string as = d.getAddress().toString();
     // do not re-probe a device that is already bound
@@ -305,6 +343,80 @@ void discover() {
     try_inv(d);
   }
   scan->clearResults();
+}
+
+// Picker scan: just collect nearby advertisements; never bind or probe here.
+bool run_picker_scan() {
+  NimBLEScan* scan = NimBLEDevice::getScan();
+  scan->setActiveScan(true);
+  scan->start(kPickerScanWindowS, false);
+  NimBLEScanResults res = scan->getResults();
+  record_scan_results(res, false);
+  scan->clearResults();
+  return true;
+}
+
+// Apply a selection change from the BLE task only. Dropping the existing link
+// before setting the new target keeps the one-inverter limit absolute.
+void apply_selection(bool clear, const char* addr, uint8_t addr_type) {
+  drop(g_inv);
+  store_tel(Telemetry());
+  g_inv_last_ms = 0;
+  g_st.inv_last_ms = 0;
+  g_st.inv_poll_ms = 0;
+  g_st.inv_rssi = 0;
+  g_st.inv_seen_ms = 0;
+
+  if (clear) {
+    g_inv.have_addr = false;
+    g_inv.addr_str[0] = 0;
+    g_inv.addr_type = 0;
+    g_st.manual_selected = false;
+    g_st.selected_addr[0] = 0;
+    g_st.selected_addr_type = 0;
+    Preferences p;
+    if (p.begin("sve", false)) {
+      p.remove("inv_addr");
+      p.remove("inv_type");
+      p.remove("inv_manual");
+      p.end();
+    }
+    Serial.println("BLE: inverter selection automatic");
+  } else {
+    g_inv.have_addr = true;
+    snprintf(g_inv.addr_str, sizeof g_inv.addr_str, "%s", addr);
+    g_inv.addr_type = addr_type;
+    g_st.manual_selected = true;
+    snprintf(g_st.selected_addr, sizeof g_st.selected_addr, "%s", addr);
+    g_st.selected_addr_type = addr_type;
+    Preferences p;
+    if (p.begin("sve", false)) {
+      p.putString("inv_addr", addr);
+      p.putUChar("inv_type", addr_type);
+      p.putBool("inv_manual", true);
+      p.end();
+    }
+    Serial.printf("BLE: manual inverter selected %s\n", addr);
+  }
+  g_inv.next_try = millis();
+  g_inv.next_poll = millis();
+}
+
+void service_selection() {
+  if (!g_sel_mtx) return;
+  bool pending = false, clear = false;
+  uint8_t addr_type = 0;
+  char addr[18] = {0};
+  xSemaphoreTake(g_sel_mtx, portMAX_DELAY);
+  if (g_sel.pending) {
+    pending = true;
+    clear = g_sel.clear;
+    addr_type = g_sel.addr_type;
+    snprintf(addr, sizeof addr, "%s", g_sel.addr);
+    g_sel.pending = false;
+  }
+  xSemaphoreGive(g_sel_mtx);
+  if (pending) apply_selection(clear, addr, addr_type);
 }
 
 // Read timeout for one block: the SVE app waits round((5 + words) * 4.5) ms
@@ -550,6 +662,13 @@ void task(void*) {
   NimBLEDevice::setMTU(INVERTER_BLE_MTU);   // SVE app requests 256
   for (;;) {
     service_inv_cmd();
+    service_selection();
+    if (g_pick_scan_state == 1) {
+      g_pick_scan_state = 2;
+      const bool ok = run_picker_scan();
+      g_pick_scan_state = ok ? 3 : 4;
+      continue;
+    }
     if (g_probe_state == 1) {
       g_probe_state = 2;
       run_probe();
@@ -560,7 +679,12 @@ void task(void*) {
 
     if (!g_inv_enabled && g_inv.connected) { drop(g_inv); g_st.inv_connected = false; }
     if (g_inv_enabled && !g_inv.connected && now >= g_inv.next_try) {
-      if (!try_cached(g_inv)) discover();
+      if (!try_cached(g_inv)) {
+        // Manual selection is a pin, not a preference: never fall back to a
+        // different inverter. Automatic mode keeps the original discovery.
+        if (g_st.manual_selected) g_inv.next_try = millis() + LINK_BACKOFF_MS;
+        else discover();
+      }
     }
 
     // Burst window expired: release the inverter so its own Wi-Fi comes back.
@@ -595,8 +719,27 @@ void task(void*) {
 
 void ble_start() {
   g_mtx = xSemaphoreCreateMutex();
+  g_sel_mtx = xSemaphoreCreateMutex();
   g_cmd_mtx = xSemaphoreCreateMutex();
   g_cmd_done = xSemaphoreCreateBinary();
+  // Load a persisted manual target before the BLE task starts. Automatic mode
+  // leaves have_addr false and uses the original discovery path.
+  Preferences p;
+  if (p.begin("sve", true)) {
+    const bool manual = p.getBool("inv_manual", false);
+    const String addr = p.getString("inv_addr", "");
+    const uint8_t addr_type = p.getUChar("inv_type", 0);
+    p.end();
+    if (manual && addr_type <= 3 && sve_security::valid_mac_address(addr.c_str())) {
+      g_inv.have_addr = true;
+      snprintf(g_inv.addr_str, sizeof g_inv.addr_str, "%s", addr.c_str());
+      g_inv.addr_type = addr_type;
+      g_st.manual_selected = true;
+      snprintf(g_st.selected_addr, sizeof g_st.selected_addr, "%s", addr.c_str());
+      g_st.selected_addr_type = addr_type;
+      Serial.printf("BLE: loaded manual selection %s\n", g_inv.addr_str);
+    }
+  }
   xTaskCreatePinnedToCore(task, "ble", 12288, nullptr, 1, nullptr, 0);
 }
 
@@ -613,6 +756,34 @@ void ble_set_inverter_enabled(bool on) {
 bool ble_inverter_enabled() { return g_inv_enabled; }
 void ble_set_inverter_burst(bool on) { g_inv_burst = on; }
 bool ble_inverter_burst() { return g_inv_burst; }
+
+bool ble_select_inverter(const char* addr, uint8_t addr_type) {
+  if (!g_sel_mtx || !addr || addr_type > 3 ||
+      !sve_security::valid_mac_address(addr)) return false;
+  xSemaphoreTake(g_sel_mtx, portMAX_DELAY);
+  g_sel.pending = true;
+  g_sel.clear = false;
+  snprintf(g_sel.addr, sizeof g_sel.addr, "%s", addr);
+  g_sel.addr_type = addr_type;
+  xSemaphoreGive(g_sel_mtx);
+  return true;
+}
+bool ble_select_auto() {
+  if (!g_sel_mtx) return false;
+  xSemaphoreTake(g_sel_mtx, portMAX_DELAY);
+  g_sel.pending = true;
+  g_sel.clear = true;
+  g_sel.addr[0] = 0;
+  g_sel.addr_type = 0;
+  xSemaphoreGive(g_sel_mtx);
+  return true;
+}
+bool ble_picker_scan_start() {
+  if (g_pick_scan_state == 1 || g_pick_scan_state == 2) return true;
+  g_pick_scan_state = 1;
+  return true;
+}
+int ble_picker_scan_state() { return g_pick_scan_state; }
 
 void ble_probe_request(const char* addr) {
   snprintf(g_probe_addr, sizeof g_probe_addr, "%s", addr);
