@@ -48,6 +48,8 @@ struct View {
   }
 };
 
+constexpr size_t kModelNameBaseBytes = 16;
+
 // Copy a NUL/space padded ASCII field and trim trailing blanks.
 void copy_ascii(char* dst, size_t cap, const uint8_t* src, size_t n) {
   if (!dst || cap == 0) return;
@@ -61,6 +63,18 @@ void copy_ascii(char* dst, size_t cap, const uint8_t* src, size_t n) {
   }
   while (len > 0 && (dst[len - 1] == ' ' || dst[len - 1] == '\t')) --len;
   dst[len] = 0;
+}
+
+// MODEL_NAME_2 only continues a MODEL_NAME_1 that filled its 16-byte field.
+void append_model_suffix(char* model, size_t cap, const char* suffix) {
+  if (!model || !suffix || !suffix[0]) return;
+  const size_t base = strlen(model);
+  if (base != kModelNameBaseBytes || base + 1 >= cap) return;
+  const size_t room = cap - 1 - base;
+  size_t n = strlen(suffix);
+  if (n > room) n = room;
+  memcpy(model + base, suffix, n);
+  model[base + n] = 0;
 }
 
 // The app's summary decoders collapse a three-phase power into
@@ -109,9 +123,10 @@ bool decode_base_info(const uint8_t* data, size_t nbytes, Telemetry& tel, Identi
   bool any = false;
 
   // MODEL_NAME_1: the app reads a 16-byte ASCII chunk at 0x1A00 (507711-509100).
+  // MODEL_NAME_2 at 0x1B10 may continue it (see decode_model_name2).
   if (v.has(kRegModelName, 8)) {
-    copy_ascii(tel.model, sizeof tel.model, v.at(kRegModelName), 16);
-    if (id) copy_ascii(id->model, sizeof id->model, v.at(kRegModelName), 16);
+    copy_ascii(tel.model, sizeof tel.model, v.at(kRegModelName), kModelNameBaseBytes);
+    if (id) copy_ascii(id->model, sizeof id->model, v.at(kRegModelName), kModelNameBaseBytes);
     any = true;
   }
   // SN_1: 8 words = 16 bytes at 0x1A10.
@@ -133,6 +148,19 @@ bool decode_base_info(const uint8_t* data, size_t nbytes, Telemetry& tel, Identi
   }
   if (any) tel.validMask |= TF_DEVICE_INFO;
   return any;
+}
+
+bool decode_model_name2(const uint8_t* data, size_t nbytes, Telemetry& tel, Identity* id) {
+  if (!data || nbytes < 2 || (nbytes & 1u)) return false;
+  const View v{data, nbytes, kAddrModelName2};
+  if (!v.has(kRegModelName2)) return false;
+  char suffix[sizeof tel.model] = {0};
+  const size_t max_bytes = nbytes < 48 ? nbytes : 48;
+  copy_ascii(suffix, sizeof suffix, v.at(kRegModelName2), max_bytes);
+  if (!suffix[0]) return true;
+  append_model_suffix(tel.model, sizeof tel.model, suffix);
+  if (id) append_model_suffix(id->model, sizeof id->model, suffix);
+  return true;
 }
 
 bool decode_mppt(const uint8_t* data, size_t nbytes, Telemetry& tel) {
@@ -533,6 +561,8 @@ bool decode_block(uint16_t start, const uint8_t* data, size_t nbytes, Telemetry&
   switch (start) {
     case kAddrBaseInfo:
       return decode_base_info(data, nbytes, tel, id);
+    case kAddrModelName2:
+      return decode_model_name2(data, nbytes, tel, id);
     case kAddrMppt:
       return decode_mppt(data, nbytes, tel);
     case kAddrGridLoad:

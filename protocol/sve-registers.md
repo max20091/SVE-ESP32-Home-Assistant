@@ -2,6 +2,8 @@
 
 Revision 2027-01-02: SolarTouch 6.17.9 maps battery SOH to `0x2016` in the readable `0x2000` block (second battery `0x2216`). SVE Tech's `0x2291` `BATTERY_SOH__1` read returns Modbus exception `0x02` on HB-SVE 1P/6K Plus (DSP 340404). See "SolarTouch 6.17.9 local SOH mapping" at the end.
 
+Revision 2027-01-02 (model name): a live HB-SVE 1P/6K Plus returned `HB-SVE 1P/6K Plu` in the 16-byte `0x1A00` field and `s` in `0x1B10` (`0x7300`). The firmware reads both and exposes the combined `HB-SVE 1P/6K Plus`.
+
 Generated 2026-12-29 from static analysis of SVE Tech APK (React Native/Hermes v96). Companion machine-readable file: sve-registers.json.
 
 ## Source and provenance
@@ -98,6 +100,8 @@ WORK_MODE_LIST (447115): 0 SELF_USED, 1 FEED_TO_GRID, 2 TIME_BASED_CONTROL, 3 BA
 getBaseInfo reads 0x1A00 for 48 words (506538-506640), 11 descriptors (506618-506636). Layout: 0x1A00 modelName ASCII16, 0x1A08 itemNumber ASCII16, 0x1A10 serialNo ASCII16, 0x1A18 u16 modbusVer, 0x1A19 ASCII6 firmVer, 0x1A1C ASCII6 firmVerMaster (M_DSP_NUMBER), 0x1A1F ASCII8 firmVerMasterPart, 0x1A23 ASCII6 firmVerMasterBuildDate, 0x1A26 ASCII6 firmVerSlave (S_DSP_NUMBER), 0x1A29 ASCII8 firmVerSlavePart, 0x1A2D ASCII6 firmVerSlaveBuildDate.
 
 Also: 0x1B10 MODEL_NAME_2 24 words = 3 x 16-byte ASCII (getInverterInfo request 1, parse 508495-508511); 0x1A3B PV_ACCOUNT; 0x1A48 AC_ACCOUNT; 0x1A57 HYB_PLATPRODUCT; 0x1A5A PRODCUTION_TYPE; 0x1A5B HYB_PCBAPRODUCT; 0x1A60 CSB_NUMBER 3 words ASCII; 0x1A6E DCDC_VER; 0x1A6F DCDC_NUMBER; 0x1A79 AFCI_NUMBER; 0x2091 BMS_VERSION.
+
+Live read (2027-01-02): `0x1A00`..`0x1A0F` = `HB-SVE 1P/6K Plu` (16 bytes, no NUL), `0x1B10` = `s` followed by zeros. The full model name is the concatenation. The firmware appends `MODEL_NAME_2` only when `MODEL_NAME_1` fills all 16 bytes, and repeated reads do not duplicate the suffix.
 getModbusVer (490704-490753): if v<1000 -> round(v/256) + "." + (v%256), each zero padded to 2; else decimal string split 2+2 with a dot.
 
 ## 6. Status/fault bits

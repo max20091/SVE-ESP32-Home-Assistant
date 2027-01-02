@@ -1,6 +1,7 @@
 """Sensor entities for the SVE Bridge integration."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -11,11 +12,14 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .capabilities import entity_phase, phase_count_from_model
 from .const import (
     CONF_BRIDGE_ID,
+    DOMAIN,
     TF_AC_OUTPUT,
     TF_AC_PHASES,
     TF_BACKUP_DETAIL,
@@ -876,6 +880,43 @@ class SveBridgeSensor(SveBridgeEntity, SensorEntity):
         )
 
 
+def _model_from_data(data: object) -> object:
+    return data.get("model") if isinstance(data, Mapping) else None
+
+
+def _update_phase_entities(
+    hass: HomeAssistant, entry: SveBridgeConfigEntry, phase_count: int
+) -> None:
+    """Disable phase entities beyond the inverter's capability."""
+    registry = er.async_get(hass)
+    bridge_id = str(entry.data[CONF_BRIDGE_ID])
+    for description in SENSOR_DESCRIPTIONS:
+        required = entity_phase(description.key)
+        if required is None:
+            continue
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{bridge_id}_{description.key}"
+        )
+        if entity_id is None:
+            continue
+        registry_entry = registry.async_get(entity_id)
+        if registry_entry is None:
+            continue
+        if required > phase_count:
+            if registry_entry.disabled_by is None:
+                registry.async_update_entity(
+                    entity_id,
+                    disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+                )
+        elif registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(entity_id, disabled_by=None)
+
+
+def _supports_phase(key: str, phase_count: int) -> bool:
+    required = entity_phase(key)
+    return required is None or required <= phase_count
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SveBridgeConfigEntry,
@@ -883,7 +924,35 @@ async def async_setup_entry(
 ) -> None:
     """Create the bridge sensors."""
     coordinator: SveBridgeCoordinator = entry.runtime_data
+    phase_count = phase_count_from_model(_model_from_data(coordinator.data))
+    if phase_count is None:
+        # The inverter model may not be known until telemetry arrives. Add all
+        # entities for now; once the model identifies the phase count, disable
+        # the entities for phases this inverter does not have.
+        async_add_entities(
+            SveBridgeSensor(coordinator, entry, description)
+            for description in SENSOR_DESCRIPTIONS
+        )
+        applied_phase: int | None = None
+
+        @callback
+        def _apply_phase_capability() -> None:
+            nonlocal applied_phase
+            current = phase_count_from_model(_model_from_data(coordinator.data))
+            if current is None or current == applied_phase:
+                return
+            applied_phase = current
+            _update_phase_entities(hass, entry, current)
+
+        entry.async_on_unload(
+            coordinator.async_add_listener(_apply_phase_capability)
+        )
+        _apply_phase_capability()
+        return
+
+    _update_phase_entities(hass, entry, phase_count)
     async_add_entities(
         SveBridgeSensor(coordinator, entry, description)
         for description in SENSOR_DESCRIPTIONS
+        if _supports_phase(description.key, phase_count)
     )

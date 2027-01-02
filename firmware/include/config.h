@@ -72,7 +72,7 @@
 #define HA_WEATHER_CODE_ENTITY  "sensor.open_meteo_weather_code"
 
 // OTA is HTTP-only through /update; ArduinoOTA/espota (UDP) is not compiled in.
-#define FW_VERSION "sve-s3 0.17"
+#define FW_VERSION "sve-s3 0.18"
 
 // Boot-failure recovery. After this many consecutive aborted boots the app
 // skips BLE, HA and weather and starts only a minimal Wi-Fi/AP OTA

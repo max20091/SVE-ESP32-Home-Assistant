@@ -17,7 +17,8 @@ from pathlib import Path
 # (constant, address, comment)
 REGS = [
     # ---- 0x1A00 base info (getInverterInfo, decompiled.js 507711-509100) ----
-    ("ModelName", 0x1A00, "MODEL_NAME_1: ASCII model name (16 words / 32 B, NUL padded)"),
+    ("ModelName", 0x1A00, "MODEL_NAME_1: ASCII model name, first 16-byte chunk (8 words, NUL padded)"),
+    ("ModelName2", 0x1B10, "MODEL_NAME_2: ASCII model-name continuation (24 words / 3 x 16 B, NUL padded)"),
     ("Serial", 0x1A10, "SN_1: ASCII serial (8 words / 16 B)"),
     ("ModbusVersion", 0x1A18, "MODBUS_VERSION: u16; start of the 17-word version block"),
     ("DspVersion", 0x1A1C, "M_DSP_NUMBER: ASCII 6 B software version (field 2 of the version block)"),
@@ -104,6 +105,7 @@ REGS = [
 # (constant, address, words, comment)
 BLOCKS = [
     ("kAddrBaseInfo", 0x1A00, 48, "base info: model, serial, modbus + DSP version"),
+    ("kAddrModelName2", 0x1B10, 24, "MODEL_NAME_2: model-name continuation (getInverterInfo request 1)"),
     ("kAddrMppt", 0x1010, 104, "MPPT_INFO_1 big block: PV1-4, total power, temperature"),
     ("kAddrAcOutput", 0x1001, 15, "AC output phase V/I/P/F (SolarTouch AC_V_C)"),
     ("kAddrMpptExt", 0x1080, 44, "MPPT_INFO_3: PV5..PV15"),

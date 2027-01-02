@@ -590,6 +590,159 @@ async def test_battery_energy_totals_use_firmware_keys(
     assert float(charge.state) == pytest.approx(47.6)
     assert float(discharge.state) == pytest.approx(43.5)
 
+async def test_single_phase_auto_hides_l2_l3_sensors(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A 1P model does not expose L2/L3 phase entities."""
+    state = {
+        **STATE,
+        "model": "HB-SVE 1P/6K Plus",
+        "inverter": {
+            **STATE["inverter"],
+            "valid_mask": STATE["inverter"]["valid_mask"] | TF_AC_PHASES,
+            "load_power_l1": 100,
+            "load_power_l2": 0,
+            "load_power_l3": 0,
+        },
+    }
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.sve_load_power_l1").state == "100"
+    assert hass.states.get("sensor.sve_load_power_l2") is None
+    assert hass.states.get("sensor.sve_load_power_l3") is None
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{SERIAL}_load_power_l2"
+        )
+        is None
+    )
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{SERIAL}_load_power_l3"
+        )
+        is None
+    )
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, SERIAL), entry.entry_id
+    )
+    assert device is not None
+    assert device.model == "HB-SVE 1P/6K Plus"
+
+
+async def test_single_phase_disables_existing_phase_entities(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Upgrading a 1P install hides old enabled L2/L3 entities."""
+    state = {
+        **STATE,
+        "model": "HB-SVE 1P/6K Plus",
+        "inverter": {
+            **STATE["inverter"],
+            "valid_mask": STATE["inverter"]["valid_mask"] | TF_AC_PHASES,
+            "load_power_l1": 100,
+            "load_power_l2": 0,
+            "load_power_l3": 0,
+        },
+    }
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for key in ("load_power_l2", "load_power_l3"):
+        registry.async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{SERIAL}_{key}",
+            config_entry=entry,
+            suggested_object_id=f"sve_{key}",
+        )
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    for key in ("load_power_l2", "load_power_l3"):
+        registry_entry = registry.async_get(f"sensor.sve_{key}")
+        assert registry_entry is not None
+        assert registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert hass.states.get(f"sensor.sve_{key}") is None
+
+
+async def test_three_phase_keeps_and_reenables_phase_entities(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A 3P model keeps L2/L3 and re-enables previously auto-disabled ones."""
+    state = {
+        **STATE,
+        "model": "HB-SVE 3P/12K Plus",
+        "inverter": {
+            **STATE["inverter"],
+            "valid_mask": STATE["inverter"]["valid_mask"] | TF_AC_PHASES,
+            "load_power_l1": 100,
+            "load_power_l2": 200,
+            "load_power_l3": 300,
+        },
+    }
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    l3 = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_load_power_l3",
+        config_entry=entry,
+        suggested_object_id="sve_load_power_l3",
+    )
+    registry.async_update_entity(
+        l3.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
+    )
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.sve_load_power_l2").state == "200"
+    assert hass.states.get("sensor.sve_load_power_l3").state == "300"
+    registry_entry = registry.async_get("sensor.sve_load_power_l3")
+    assert registry_entry is not None
+    assert registry_entry.disabled_by is None
+
+
+async def test_phase_entities_hide_when_model_becomes_known(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Entities added before the model is known are disabled once it is."""
+    state = {**STATE}
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.sve_load_power_l2") is not None
+
+    entry.runtime_data.async_set_updated_data(
+        {
+            **state,
+            "model": "HB-SVE 1P/6K Plus",
+            "inverter": {
+                **state["inverter"],
+                "valid_mask": state["inverter"]["valid_mask"] | TF_AC_PHASES,
+                "load_power_l2": 0,
+                "load_power_l3": 0,
+            },
+        }
+    )
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.sve_load_power_l2") is None
+    assert hass.states.get("sensor.sve_load_power_l3") is None
+    registry = er.async_get(hass)
+    registry_entry = registry.async_get("sensor.sve_load_power_l2")
+    assert registry_entry is not None
+    assert registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
 
 async def test_missing_binary_value_becomes_unknown(
     hass: HomeAssistant, aioclient_mock, enable_custom_integrations

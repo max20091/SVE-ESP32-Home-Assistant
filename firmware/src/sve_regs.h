@@ -9,6 +9,8 @@ namespace inverter {
 // Register block reads used by the BLE task.
 constexpr uint16_t kAddrBaseInfo = 0x1A00;  // base info: model, serial, modbus + DSP version
 constexpr uint16_t kAddrBaseInfoWords = 48;
+constexpr uint16_t kAddrModelName2 = 0x1B10;  // MODEL_NAME_2: model-name continuation (getInverterInfo request 1)
+constexpr uint16_t kAddrModelName2Words = 24;
 constexpr uint16_t kAddrMppt = 0x1010;  // MPPT_INFO_1 big block: PV1-4, total power, temperature
 constexpr uint16_t kAddrMpptWords = 104;
 constexpr uint16_t kAddrAcOutput = 0x1001;  // AC output phase V/I/P/F (SolarTouch AC_V_C)
@@ -25,7 +27,8 @@ constexpr uint16_t kAddrBatteryCount = 0x209A;  // battery count (SolarTouch get
 constexpr uint16_t kAddrBatteryCountWords = 1;
 
 // Individual registers (absolute Modbus addresses).
-constexpr uint16_t kRegModelName = 0x1A00;  // MODEL_NAME_1: ASCII model name (16 words / 32 B, NUL padded)
+constexpr uint16_t kRegModelName = 0x1A00;  // MODEL_NAME_1: ASCII model name, first 16-byte chunk (8 words, NUL padded)
+constexpr uint16_t kRegModelName2 = 0x1B10;  // MODEL_NAME_2: ASCII model-name continuation (24 words / 3 x 16 B, NUL padded)
 constexpr uint16_t kRegSerial = 0x1A10;  // SN_1: ASCII serial (8 words / 16 B)
 constexpr uint16_t kRegModbusVersion = 0x1A18;  // MODBUS_VERSION: u16; start of the 17-word version block
 constexpr uint16_t kRegDspVersion = 0x1A1C;  // M_DSP_NUMBER: ASCII 6 B software version (field 2 of the version block)

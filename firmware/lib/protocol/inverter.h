@@ -40,12 +40,13 @@ struct Identity {
 };
 
 // Block starts / lengths (words) from src/sve_regs.h.  The BLE task reads:
-//   0x1A00 x 48, 0x1001 x 15, 0x1010 x 104, 0x1300 x 126, 0x2000 x 55,
-//   0x2100 x 98, 0x209A x 1.  (The 0x1300 block is 126 words in the app;
-//   the last word completes the 0x137C generator total-energy pair.)
+//   0x1A00 x 48, 0x1B10 x 24, 0x1001 x 15, 0x1010 x 104, 0x1300 x 126,
+//   0x2000 x 55, 0x2100 x 98, 0x209A x 1.  (The 0x1300 block is 126 words in
+//   the app; the last word completes the 0x137C generator total-energy pair.)
 //
 // Dispatches by register start address:
 //   0x1A00 -> decode_base_info
+//   0x1B10 -> decode_model_name2
 //   0x1001 -> decode_ac_output
 //   0x1010 -> decode_mppt
 //   0x1300 -> decode_flow
@@ -58,9 +59,15 @@ bool decode_block(uint16_t start, const uint8_t* data, size_t nbytes, Telemetry&
                   Identity* id = nullptr);
 
 // data starts at register 0x1A00.  Decodes ASCII model (0x1A00 first 16-byte
-// chunk), serial (0x1A10, 16 B), DSP firmware string (0x1A1C, 6 B) and modbus
-// version (0x1A18, u16).  Sets tel.model/serial/firmware and TF_DEVICE_INFO.
+// chunk; MODEL_NAME_2 at 0x1B10 may extend it), serial (0x1A10, 16 B), DSP
+// firmware string (0x1A1C, 6 B) and modbus version (0x1A18, u16).  Sets
+// tel.model/serial/firmware and TF_DEVICE_INFO.
 bool decode_base_info(const uint8_t* data, size_t nbytes, Telemetry& tel, Identity* id);
+
+// data starts at register 0x1B10 (24 words).  Appends the MODEL_NAME_2 suffix
+// when the first 16-byte MODEL_NAME_1 value fills its field and the suffix is
+// non-empty.  Re-reading the block is idempotent.  Updates tel.model and model.
+bool decode_model_name2(const uint8_t* data, size_t nbytes, Telemetry& tel, Identity* id);
 
 // data starts at register 0x1010.  PV1 (0x1010), PV2 (0x1014) and total solar
 // power (0x1048 u32/10 W); power factor/reactive/peak power, current alarms

@@ -1,7 +1,7 @@
 {
   "title": "SVE/Senergytec inverter BLE Modbus register map (2-PV hybrid dashboard subset)",
   "generated": "2026-12-29",
-  "revision": "2027-01-02: 0x2016 battery SOH from SolarTouch 6.17.9; SVE Tech 0x2291 returns Modbus exception 0x02 on HB-SVE 1P/6K Plus DSP 340404. See sve-registers.md.",
+  "revision": "2027-01-02: 0x2016 battery SOH from SolarTouch 6.17.9; SVE Tech 0x2291 returns Modbus exception 0x02 on HB-SVE 1P/6K Plus DSP 340404. MODEL_NAME_2 at 0x1B10 supplies the final s of the two-block HB-SVE 1P/6K Plus model name. See sve-registers.md.",
   "source": {
     "apk": "APK/SVE Tech.apk (React Native/Hermes v96)",
     "bundle": "env/work/extract/sve/decompiled.js (1,609,438 lines, 65,284,906 bytes)",
@@ -3419,7 +3419,7 @@
       "appField": "BaseInfo.modelName",
       "evidence": "getBaseInfo 506538-506640; parse array 506618-506636; getInverterInfo request 0 (0x1A00 24 words)",
       "confidence": "proven",
-      "note": ""
+      "note": "First 16-byte chunk of the model name; a continuation may be in MODEL_NAME_2 at 0x1B10."
     },
     {
       "address": "0x1A08",
@@ -3679,7 +3679,7 @@
       "appField": "MODEL_NAME_2; getInverterInfo model2",
       "evidence": "getInverterInfo request 1; parse 508495-508511; getInverterInfo 509863-509871",
       "confidence": "proven",
-      "note": ""
+      "note": "Continues a full 16-byte MODEL_NAME_1. Live HB-SVE 1P/6K Plus: first byte is 's' (0x7300), completing 0x1A00 'HB-SVE 1P/6K Plu'."
     },
     {
       "address": "0x2091",

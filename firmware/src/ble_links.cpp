@@ -46,10 +46,12 @@ const InvBlock kInvCycle[] = {
 };
 constexpr uint8_t kInvCycleLen = sizeof(kInvCycle) / sizeof(kInvCycle[0]);
 // Slower blocks are read before the data cycle every kInvSlowEveryCycles
-// cycles (0x2100 work mode/self-use; 0x209A battery count).
+// cycles. MODEL_NAME_2 is first so it is read immediately after each identity
+// refresh and completes the 16-byte MODEL_NAME_1 value.
 const InvBlock kInvSlow[] = {
-    {0x2100, 98},
-    {0x209A, 1},
+    {0x1B10, 24},  // MODEL_NAME_2: model-name continuation
+    {0x2100, 98},  // work mode / self-use
+    {0x209A, 1},   // battery count
 };
 constexpr uint8_t kInvSlowLen = sizeof(kInvSlow) / sizeof(kInvSlow[0]);
 constexpr uint8_t kInvSlowEveryCycles = 10;

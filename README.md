@@ -113,7 +113,7 @@ pio run -e esp32s3_headless_8mb
 pio run -e esp32s3_headless_8mb -t upload
 ```
 
-The headless firmware is **sve-s3 0.17**. It is built without a display, touch
+The headless firmware is **sve-s3 0.18**. It is built without a display, touch
 controller or SD-card dependency. Generated artifacts (`.pio/`, `tools/out/`
 and `include/build_stamp.h`) are ignored and should not be committed.
 
@@ -206,7 +206,7 @@ NVS and the stored Wi-Fi partition.
 ## Browser USB flashing
 
 `webflash/` is a static page for desktop Chrome/Edge that flashes the public
-**16 MB, 8 MB or 4 MB** `sve-s3 0.17` image selected on the page over a USB data
+**16 MB, 8 MB or 4 MB** `sve-s3 0.18` image selected on the page over a USB data
 cable. It can also store a 2.4 GHz Wi-Fi network in the dedicated `wifi`
 partition, so no rebuild is needed per network. The page cannot detect flash
 size; select the layout printed on the ESP32-S3 module.
@@ -355,7 +355,7 @@ only to the ESP32 bridge's local HTTP API.
 ### Supported devices
 
 - The ESP32-S3 board running the headless firmware from this repository
-  (`sve-s3 0.17` at the time of writing).
+  (`sve-s3 0.18` at the time of writing).
 - SVE / Senergytec hybrid inverters that expose the SVE BLE GATT service
   `FF10` (write `FF11`, notify `FF12`) and the Modbus RTU register map
   documented in [`protocol/`](protocol/).
@@ -570,8 +570,8 @@ python -m pytest --cov=custom_components.sve_bridge --cov-report=term-missing
 python -m mypy
 ```
 
-The current tree passes **290 firmware host checks**, **21 Node tests** and
-**77 Home Assistant tests**, with **99.82% branch coverage** across the
+The current tree passes **300 firmware host checks**, **21 Node tests** and
+**93 Home Assistant tests**, with **99.37% branch coverage** across the
 integration and a clean strict mypy run. The browser page logic is covered by
 Node tests; the local `/ota` inline script is syntax-checked and the target/URL
 mapping is unit-tested. Live HTTP OTA has been exercised on the reference
@@ -592,6 +592,8 @@ OTA update on your own board.
   inverter by BLE address for automatic reconnect across reboots. With two
   inverters in range, switch the picker target explicitly; the bridge will not
   connect to both or fall back to the other one while a manual pin is active.
+- On single-phase models (the model string contains `1P`), Home Assistant
+  automatically omits or disables L2/L3 sensors; three-phase models keep them.
 - Battery values are read from the inverter's battery registers; no separate
   battery BMS connection is implemented.
 - mDNS discovery matches hostnames starting with `sve-s3`; a board with a custom

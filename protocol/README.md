@@ -30,7 +30,8 @@ Synthetic SVE inverter frames used by the host tests are built in
   temperature and work mode), `0x1300` (126 words, grid/load/backup/smart/gen),
   `0x2000` (55 words, battery values reported by the inverter), `0x1001`
   (15 words, AC output phases), `0x1A00` (48 words, model/serial/firmware),
-  plus `0x2100` (98 words) and `0x209A` (1 word) on the slow cycle.
+  `0x1B10` (24 words, model-name continuation), plus `0x2100` (98 words)
+  and `0x209A` (1 word) on the slow cycle.
 - Writes: only via an unlocked settings session, one register at a time
   (`0x06`), followed by a block read-back. The write path is host-tested but
   was not exercised on the live inverter.

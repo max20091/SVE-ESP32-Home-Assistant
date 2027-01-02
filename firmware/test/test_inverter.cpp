@@ -170,6 +170,42 @@ int main() {
     CHECK((tel.validMask & TF_DEVICE_INFO) != 0, "TF_DEVICE_INFO set");
   }
 
+  // ---- 0x1B10 MODEL_NAME_2 completes a full 16-byte model name ------------
+  {
+    svefix::RegMap base = svefix::make_base_block();
+    base.setAscii(0x1A00, "HB-SVE 1P/6K Plu", 16);
+    Telemetry tel{};
+    inverter::Identity id{};
+    CHECK(decode_regmap(base, 0x1A00, tel, &id), "full 16-byte model field decodes");
+    CHECK(strcmp(tel.model, "HB-SVE 1P/6K Plu") == 0 &&
+              strcmp(id.model, "HB-SVE 1P/6K Plu") == 0,
+          "16-byte model field is preserved as reported");
+    svefix::RegMap name2;
+    name2.init(inverter::kAddrModelName2, inverter::kAddrModelName2Words);
+    name2.setAscii(inverter::kRegModelName2, "s", 16);
+    CHECK(decode_regmap(name2, inverter::kAddrModelName2, tel, &id),
+          "MODEL_NAME_2 block decodes");
+    CHECK(strcmp(tel.model, "HB-SVE 1P/6K Plus") == 0,
+          "MODEL_NAME_2 completes the model name");
+    CHECK(strcmp(id.model, "HB-SVE 1P/6K Plus") == 0,
+          "Identity model receives the continuation");
+    CHECK(decode_regmap(name2, inverter::kAddrModelName2, tel, &id),
+          "MODEL_NAME_2 can be read again");
+    CHECK(strcmp(tel.model, "HB-SVE 1P/6K Plus") == 0,
+          "repeated MODEL_NAME_2 read does not duplicate the suffix");
+
+    svefix::RegMap short_base = svefix::make_base_block();
+    Telemetry short_tel{};
+    inverter::Identity short_id{};
+    CHECK(decode_regmap(short_base, 0x1A00, short_tel, &short_id),
+          "short base model decodes");
+    CHECK(decode_regmap(name2, inverter::kAddrModelName2, short_tel, &short_id),
+          "MODEL_NAME_2 decodes for a short base model");
+    CHECK(strcmp(short_tel.model, "SVE-HYB-5K") == 0 &&
+              strcmp(short_id.model, "SVE-HYB-5K") == 0,
+          "MODEL_NAME_2 is ignored when MODEL_NAME_1 is not full");
+  }
+
   // ---- 0x1300 grid / normal load / backup / smart / generator -------------
   {
     svefix::RegMap m = svefix::make_flow_block();

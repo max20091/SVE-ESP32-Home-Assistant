@@ -9,7 +9,7 @@ Full license texts for the redistributed and runtime components are under
 
 ## Included in the compiled firmware images
 
-The images in `webflash/fw/` (and local PlatformIO builds of `sve-s3 0.17`)
+The images in `webflash/fw/` (and local PlatformIO builds of `sve-s3 0.18`)
 contain object code from the components below. PlatformIO downloads their
 sources at build time; they are not vendored in this repository.
 
