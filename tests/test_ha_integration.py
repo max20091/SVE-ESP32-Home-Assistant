@@ -17,6 +17,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from custom_components.sve_bridge import sensor as sensor_module
 from custom_components.sve_bridge.const import (
     CONF_BRIDGE_ID,
     DOMAIN,
@@ -502,6 +503,25 @@ async def test_mac_identity_creates_mac_connection(
     assert device.serial_number is None
 
 
+async def test_device_info_without_firmware_omits_sw_version(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """A state payload without firmware leaves sw_version unset."""
+    state = {key: value for key, value in STATE.items() if key != "fw"}
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, SERIAL), entry.entry_id
+    )
+    assert device is not None
+    assert device.model == "SVE-TEST-MODEL"
+    assert device.sw_version is None
+
+
 async def test_disconnected_inverter_marks_entities_unavailable(
     hass: HomeAssistant, aioclient_mock, enable_custom_integrations
 ) -> None:
@@ -742,6 +762,62 @@ async def test_phase_entities_hide_when_model_becomes_known(
     registry_entry = registry.async_get("sensor.sve_load_power_l2")
     assert registry_entry is not None
     assert registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+async def test_single_phase_keeps_already_disabled_phase_entities(
+    hass: HomeAssistant, aioclient_mock, enable_custom_integrations
+) -> None:
+    """Repeated 1P setup leaves an already-disabled L2 entity disabled."""
+    state = {**STATE, "model": "HB-SVE 1P/6K Plus"}
+    aioclient_mock.get(f"{BASE}/api/state", json=state)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    l2 = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_load_power_l2",
+        config_entry=entry,
+        suggested_object_id="sve_load_power_l2",
+    )
+    registry.async_update_entity(
+        l2.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
+    )
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry_entry = registry.async_get(l2.entity_id)
+    assert registry_entry is not None
+    assert registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert hass.states.get(l2.entity_id) is None
+
+
+async def test_phase_update_skips_missing_registry_entry(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stale entity ID without a registry entry is ignored."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    created = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_load_power_l2",
+        config_entry=entry,
+        suggested_object_id="sve_load_power_l2",
+    )
+    real_async_get = registry.async_get
+
+    def missing_entry(entity_id: str) -> er.RegistryEntry | None:
+        if entity_id == created.entity_id:
+            return None
+        return real_async_get(entity_id)
+
+    monkeypatch.setattr(registry, "async_get", missing_entry)
+    sensor_module._update_phase_entities(hass, entry, 1)
+    registry_entry = real_async_get(created.entity_id)
+    assert registry_entry is not None
+    assert registry_entry.disabled_by is None
 
 
 async def test_missing_binary_value_becomes_unknown(
